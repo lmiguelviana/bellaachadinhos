@@ -7,6 +7,7 @@ database/*.db-wal
 # Logs e lock
 storage/bot.log
 storage/bot.lock
+!storage/.gitkeep
 
 # Uploads (imagens baixadas pelo bot)
 uploads/*

@@ -20,7 +20,8 @@ RUN apt-get update && apt-get install -y \
     cron \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install --no-cache-dir requests openai
+COPY bot/requirements.txt /tmp/requirements.txt
+RUN pip3 install --no-cache-dir -r /tmp/requirements.txt
 
 # ── Apache: habilita mod_rewrite ─────────────────────────────────────────────
 RUN a2enmod rewrite
