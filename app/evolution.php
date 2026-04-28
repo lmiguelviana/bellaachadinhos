@@ -13,7 +13,7 @@ class EvolutionAPI {
         $this->instance = getConfig('evolution_instance');
     }
 
-    private function request(string $method, string $endpoint, array $body = []): array {
+    private function request(string $method, string $endpoint, array $body = [], int $timeout = 15): array {
         $ch = curl_init();
 
         $headers = [
@@ -24,7 +24,7 @@ class EvolutionAPI {
         curl_setopt_array($ch, [
             CURLOPT_URL            => $this->url . $endpoint,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_TIMEOUT        => $timeout,
             CURLOPT_HTTPHEADER     => $headers,
             CURLOPT_SSL_VERIFYPEER => false,
         ]);
@@ -63,7 +63,8 @@ class EvolutionAPI {
     }
 
     public function getGroups(): array {
-        return $this->request('GET', "/group/fetchAllGroups/{$this->instance}?getParticipants=false");
+        // Evolution carrega TODOS os grupos de uma vez — pode levar 30-60s com 100+ grupos
+        return $this->request('GET', "/group/fetchAllGroups/{$this->instance}?getParticipants=false", [], 90);
     }
 
     public function sendText(string $groupJid, string $text): array {

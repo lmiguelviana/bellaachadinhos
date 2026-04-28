@@ -1,12 +1,12 @@
 """
-coletor_magalu.py — Busca ofertas FITNESS no Magazine Luiza.
+coletor_magalu.py — Busca ofertas de MODA FEMININA no Magazine Luiza.
 
 Fluxo:
   1. Busca por palavra-chave via página de resultados do Magalu
   2. Extrai dados de produto do __NEXT_DATA__ (Next.js) embutido no HTML
   3. Filtra por desconto mínimo, preço máximo e blacklist
   4. Gera link de afiliado com smttag configurado
-  5. Deduplica por produto_id_externo (48h) e salva na tabela `ofertas`
+  5. Deduplica por produto_id_externo e salva na tabela `ofertas`
 """
 import sqlite3
 import requests
@@ -23,6 +23,8 @@ socket.setdefaulttimeout(20)
 
 sys.path.insert(0, os.path.dirname(__file__))
 import config
+import dedup
+import categorias
 
 log = config.setup_logging('MAGALU')
 
@@ -41,77 +43,89 @@ HEADERS = {
 }
 
 KEYWORDS_MAGALU = [
-    # Suplementos
-    'whey protein',
-    'whey isolado',
-    'creatina',
-    'pre treino',
-    'bcaa',
-    'colageno hidrolisado',
-    'vitamina d',
-    'omega 3',
-    'termogenico',
-    'multivitaminico',
-    'proteina isolada',
-    'glutamina',
-    'proteina vegana',
-    'hipercalorico',
-    'pasta amendoim proteica',
-    'barra proteica',
-    # Academia / Musculação
-    'haltere',
-    'anilha',
-    'kettlebell',
-    'faixa elastica',
-    'luva musculacao',
-    'corda pular',
-    'tapete yoga',
-    'roda abdominal',
-    'banco supino',
-    'banco exercicios',
-    'barra musculacao',
-    'placa de peso',
-    'caneleira peso',
-    'cinto musculacao',
-    'munhequeira musculacao',
-    'joelheira esportiva',
-    'tornozeleira academia',
-    # Equipamentos cardio
-    'esteira ergometrica',
-    'bicicleta ergometrica',
-    'bicicleta spinning',
-    'eliptico ergometrico',
-    # Equipamentos funcionais
-    'bola pilates',
-    'mini band',
-    'step aerobico',
-    'foam roller',
-    'medicine ball',
-    'escada agilidade',
-    # Roupas
-    'legging fitness',
-    'legging academia',
-    'conjunto academia',
-    'shorts academia',
-    'bermuda treino',
-    'calca jogger',
-    'top academia',
-    'sutia esportivo',
-    'camiseta dry fit',
-    'regata academia',
-    'camiseta compressao',
-    'kit academia feminino',
+    # Vestidos
+    'vestido feminino',
+    'vestido midi',
+    'vestido longo',
+    'vestido festa',
+    'vestido casual',
+    'vestido floral',
+    'vestido plus size',
+    # Blusas e Tops
+    'blusa feminina',
+    'blusa cropped',
+    'camisa feminina',
+    'regata feminina',
+    'body feminino',
+    'top feminino',
+    'camisa social feminina',
+    # Calças
+    'calca jeans feminina',
+    'calca feminina',
+    'legging feminina',
+    'pantalona feminina',
+    'calca cargo feminina',
+    'calca flare feminina',
+    'calca wide leg',
+    'calca jogger feminina',
+    # Saias
+    'saia feminina',
+    'saia midi',
+    'saia longa',
+    'saia jeans',
+    'saia plissada',
+    'saia evasê',
+    # Shorts e Bermudas
+    'short jeans feminino',
+    'short feminino',
+    'bermuda feminina',
+    # Conjuntos
+    'conjunto feminino',
+    'conjunto moletom feminino',
+    'conjunto cropped',
+    'conjunto plus size',
+    # Casacos e Jaquetas
+    'casaco feminino',
+    'jaqueta feminina',
+    'blazer feminino',
+    'jaqueta jeans feminina',
+    'sobretudo feminino',
+    'cardigan feminino',
+    'kimono feminino',
+    # Moda Íntima
+    'sutia feminino',
+    'calcinha feminina',
+    'conjunto lingerie',
+    'pijama feminino',
+    'camisola feminina',
+    # Bolsas
+    'bolsa feminina',
+    'bolsa de couro feminina',
+    'bolsa tote',
+    'bolsa clutch',
+    'bolsa tiracolo feminina',
+    'mochila feminina',
+    'carteira feminina',
+    'bolsa de festa',
     # Calçados
-    'tenis academia',
-    'tenis corrida',
-    'tenis crossfit',
+    'sandalia feminina',
+    'sandalia plataforma',
+    'scarpin feminino',
+    'tenis feminino',
+    'sapatilha feminina',
+    'ankle boot feminino',
+    'mule feminino',
+    'bota cano alto feminina',
     # Acessórios
-    'coqueteleira',
-    'garrafa termica esportiva',
-    'balanca bioimpedancia',
-    'smartwatch esportivo',
-    'bolsa academia',
-    'monitor cardiaco',
+    'brinco feminino',
+    'colar feminino',
+    'pulseira feminina',
+    'anel feminino',
+    'cinto feminino',
+    'oculos de sol feminino',
+    'cachecol feminino',
+    'tiara feminina',
+    'chapeu feminino',
 ]
 
 
@@ -132,45 +146,11 @@ def _normalizar_nome(nome: str) -> str:
 
 
 def _db_conn() -> sqlite3.Connection:
-    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'viana.db')
+    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'modafem.db')
     conn = sqlite3.connect(db_path, timeout=10)
     conn.execute('PRAGMA busy_timeout=10000')
     conn.execute('PRAGMA journal_mode=WAL')
     return conn
-
-
-def _ja_coletado(produto_id: str, conn: sqlite3.Connection,
-                 preco_por: float = None, nome_norm: str = None) -> bool:
-    """True se já foi coletado com este mesmo preço ou variação do mesmo produto (7d)."""
-    if preco_por is not None:
-        if conn.execute(
-            "SELECT 1 FROM ofertas WHERE produto_id_externo = ? AND preco_por = ?",
-            (produto_id, preco_por)
-        ).fetchone():
-            return True
-    else:
-        if conn.execute(
-            "SELECT 1 FROM ofertas WHERE produto_id_externo = ? "
-            "AND coletado_em > datetime('now', '-48 hours', 'localtime')",
-            (produto_id,)
-        ).fetchone():
-            return True
-    if nome_norm:
-        if conn.execute(
-            "SELECT 1 FROM ofertas WHERE nome_norm = ? AND nome_norm != '' "
-            "AND coletado_em > datetime('now', '-7 days', 'localtime')",
-            (nome_norm,)
-        ).fetchone():
-            return True
-    return False
-
-
-def _na_blacklist(produto_id: str, conn: sqlite3.Connection) -> bool:
-    row = conn.execute(
-        "SELECT 1 FROM blacklist WHERE produto_id_externo = ?",
-        (produto_id,)
-    ).fetchone()
-    return row is not None
 
 
 def _gerar_link(url_produto: str, smttag: str) -> str:
@@ -337,39 +317,50 @@ def coletar() -> int:
     if not smttag:
         log.warning('⚠️  magalu_smttag não configurado — links gerados sem rastreamento de afiliado!')
 
+    try:
+        limite_passada = int(config.get('magalu_limite_por_passada', '0') or '0')
+    except ValueError:
+        limite_passada = 0
+
     log.info('🔍 Iniciando coleta Magalu...')
-    log.info(f'   desconto_min={desconto_min}% | preco_max=R${preco_max:.0f} | smttag={smttag or "(vazio)"}')
+    log.info(f'   desconto_min={desconto_min}% | preco_max=R${preco_max:.0f} | smttag={smttag or "(vazio)"} | limite={limite_passada or "ilimitado"}')
 
     conn      = _db_conn()
     total     = 0
     ignorados = 0
 
     for i, keyword in enumerate(KEYWORDS_MAGALU):
+        if limite_passada and total >= limite_passada:
+            log.info(f'   Limite da passada atingido ({total}/{limite_passada}).')
+            break
         log.info(f'🏷️  Keyword: "{keyword}"')
 
-        produtos = buscar_keyword(keyword, smttag, desconto_min, preco_max)
+        limite_busca = min(20, max(1, limite_passada - total)) if limite_passada else 20
+        produtos = buscar_keyword(keyword, smttag, desconto_min, preco_max, limite=limite_busca)
         log.info(f'   → {len(produtos)} produto(s) encontrado(s)')
 
         for p in produtos:
+            if limite_passada and total >= limite_passada:
+                log.info(f'   Limite da passada atingido ({total}/{limite_passada}).')
+                break
             pid       = f"MGZ_{p['sku']}"
             nome_norm = _normalizar_nome(p['titulo'])
 
-            if _na_blacklist(pid, conn):
+            pular, motivo = dedup.deve_pular(conn, pid, p['preco_por'], nome_norm)
+            if pular:
                 ignorados += 1
-                continue
-
-            if _ja_coletado(pid, conn, p['preco_por'], nome_norm):
-                ignorados += 1
+                log.debug(f'  ⏭ {p["titulo"][:50]} — {motivo}')
                 continue
 
             try:
+                categoria = categorias.detectar_categoria(p['titulo'])
                 conn.execute("""
                     INSERT INTO ofertas
-                        (fonte, produto_id_externo, nome, nome_norm, preco_de, preco_por,
+                        (fonte, produto_id_externo, nome, nome_norm, categoria, preco_de, preco_por,
                          desconto_pct, url_afiliado, imagem_url, status)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova')
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova')
                 """, (
-                    'MGZ', pid, p['titulo'], nome_norm,
+                    'MGZ', pid, p['titulo'], nome_norm, categoria,
                     p['preco_de'], p['preco_por'], p['desconto'],
                     p['url'], p['imagem'],
                 ))
@@ -386,3 +377,4 @@ def coletar() -> int:
     conn.close()
     log.info(f'✅ Magalu: {total} nova(s) | {ignorados} ignorada(s)')
     return total
+

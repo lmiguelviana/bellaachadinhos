@@ -1,5 +1,5 @@
 """
-gerador.py — Gera texto de vendas para WhatsApp.
+gerador.py — Gera texto de vendas para WhatsApp (moda feminina).
 
 Dois modos controlados pelo Config:
   usar_ia=1  → chama OpenRouter para texto personalizado por produto
@@ -14,14 +14,18 @@ import config
 
 log = config.setup_logging('GERADOR')
 
-# Emojis por categoria de produto (detectado pelo nome)
+# Emojis por categoria de produto de moda feminina (detectado pelo nome)
 EMOJI_MAP = {
-    'whey':       '🥤', 'proteina': '💪', 'creatina': '⚡',
-    'pre-treino': '🔥', 'pre treino': '🔥', 'vitamina': '🌿', 'colageno': '✨',
-    'luva':       '🥊', 'cinto':    '🏋️', 'haltere':  '🏋️',
-    'esteira':    '🏃', 'bicicleta':'🚴', 'roupa':    '👕',
-    'shorts':     '👟', 'tenis':    '👟', 'legging':  '👟',
-    'bcaa':       '💊', 'omega':    '🌿', 'glutamina':'💊',
+    'vestido':    '👗', 'saia':      '🥼', 'blusa':     '👑',
+    'camisa':     '👚', 'regata':    '✨',    'body':      '💋',
+    'calca':      '👖', 'legging':   '👖', 'short':     '✨',
+    'conjunto':   '👙', 'casaco':    '🧥', 'jaqueta':   '🧥',
+    'blazer':     '🧥', 'sobretudo': '🧥', 'cardigan':  '🧥',
+    'sandalia':   '👡', 'scarpin':   '👠', 'tenis':     '👟',
+    'bota':       '👢', 'sapatilha': '👡', 'ankle':     '👢',
+    'bolsa':      '👜', 'carteira':  '👛', 'mochila':   '🎒',
+    'brinco':     '💎', 'colar':     '💎', 'pulseira':  '💎',
+    'sutia':      '💙', 'lingerie':  '💙', 'pijama':    '🌙',
 }
 
 def detectar_emoji(nome: str) -> str:
@@ -29,7 +33,7 @@ def detectar_emoji(nome: str) -> str:
     for palavra, emoji in EMOJI_MAP.items():
         if palavra in nome_lower:
             return emoji
-    return '🏋️'
+    return '✨'  # default para moda
 
 
 # ── Modo Template (sem IA) ────────────────────────────────────────────────────
@@ -37,6 +41,7 @@ def detectar_emoji(nome: str) -> str:
 TEMPLATE_PADRAO = (
     "{EMOJI} *{NOME}*\n\n"
     "~~R$ {PRECO_DE}~~ por apenas *R$ {PRECO_POR}* 🏷️ *{DESCONTO}% OFF*\n\n"
+    "💕 Aproveita essa oferta incrível!\n"
     "🔗 link de afiliado — comprar por aqui me ajuda sem custo extra pra você\n"
     "👉 {LINK}"
 )
@@ -73,7 +78,7 @@ def montar_prompt(oferta: dict) -> str:
         if preco_de_str else f"Preço: {preco_por_str}"
     )
 
-    return f"""Você é um copywriter especializado em marketing de afiliados fitness no Brasil.
+    return f"""Você é uma copywriter especializada em moda feminina e marketing de afiliados no Brasil.
 Gere uma mensagem CURTA para WhatsApp promovendo este produto:
 
 Produto: {oferta['nome']}
@@ -85,8 +90,8 @@ REGRAS OBRIGATÓRIAS (não quebre nenhuma):
 - Use *negrito* do WhatsApp para o nome do produto e o desconto
 - Use ~~riscado~~ para o preço original (se houver)
 - 2 a 3 emojis relevantes ao produto — nada mais
-- Tom empolgante mas honesto — NÃO invente características
-- Português brasileiro informal
+- Tom desejoso, feminino e empolgante — NÃO invente características
+- Português brasileiro informal, linguagem de moda
 - Última linha SEMPRE: "👉 {{LINK}}"
 - Penúltima linha: "🔗 link de afiliado — comprar por aqui me ajuda sem custo extra pra você"
 - NÃO inclua o link real — escreva exatamente "{{LINK}}" como placeholder"""
@@ -131,7 +136,7 @@ def gerar_todas() -> int:
     modelo  = config.get('openrouter_model', 'minimax/minimax-01:free')
     apikey  = config.get('openrouter_apikey', '')
 
-    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'viana.db')
+    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'modafem.db')
     conn = sqlite3.connect(db_path, timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute('PRAGMA busy_timeout=10000')  # ANTES do journal_mode
@@ -191,3 +196,4 @@ def gerar_todas() -> int:
 
 if __name__ == '__main__':
     gerar_todas()
+

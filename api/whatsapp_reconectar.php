@@ -27,6 +27,14 @@ switch ($action) {
         jsonResponse(['ok' => true, 'state' => $state]);
 
     case 'logout':
+        // Se já está deslogado, pula o logout (Evolution rejeita logout em instância close)
+        $st = $api->testConnection();
+        if ($st['ok']) {
+            $estado = $st['data']['instance']['state'] ?? $st['data']['state'] ?? '';
+            if ($estado !== 'open') {
+                jsonResponse(['ok' => true, 'message' => 'Já estava desconectado. Pronto para gerar novo QR.']);
+            }
+        }
         $r = $api->logout();
         if (!$r['ok']) jsonResponse($r);
         jsonResponse(['ok' => true, 'message' => 'Número desconectado.']);

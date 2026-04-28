@@ -7,7 +7,7 @@
 
 ## Objetivo
 
-Adicionar o Magazine Luiza como segunda fonte de ofertas no sistema Viana Promo, seguindo o mesmo pipeline já funcionando com o Mercado Livre:
+Adicionar o Magazine Luiza como segunda fonte de ofertas no sistema ModaFem, seguindo o mesmo pipeline já funcionando com o Mercado Livre:
 
 **buscar produtos fitness com desconto → gerar link de afiliado → enviar para grupos WhatsApp → exibir no portal público**
 

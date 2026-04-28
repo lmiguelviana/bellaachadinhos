@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/app/db.php';
 require_once __DIR__ . '/app/auth.php';
 require_once __DIR__ . '/app/helpers.php';
@@ -193,4 +193,4 @@ function excluirUsuario(id, nome) {
 </script>
 
 <?php layoutEnd(); ?>
-
+

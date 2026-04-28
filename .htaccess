@@ -1,5 +1,5 @@
-Options -Indexes
-ErrorDocument 404 /viana/404.php
+﻿Options -Indexes
+ErrorDocument 404 /lojamiguel/404.php
 
 # ── Bloquear acesso direto a diretórios sensíveis ────────────────────────────
 <IfModule mod_rewrite.c>
@@ -16,7 +16,7 @@ ErrorDocument 404 /viana/404.php
 </IfModule>
 
 RewriteEngine On
-RewriteBase /viana/
+RewriteBase /lojamiguel/
 
 # Rota raiz deve vir antes do check de diretório (evita Apache servir index.php como DirectoryIndex)
 RewriteRule ^/?$             portal.php    [L]
@@ -40,3 +40,4 @@ RewriteRule ^slides/?$       slides.php    [L]
 RewriteRule ^termos/?$       termos.php    [L]
 RewriteRule ^bio/?$          bio.php       [L]
 RewriteRule ^linktree/?$     linktree.php  [L]
+

@@ -11,6 +11,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     jsonResponse(['ok' => false, 'error' => 'Método inválido'], 405);
 }
 
+// Envio para múltiplos grupos pode levar minutos (5s por grupo + processamento Evolution)
+// Com 100 grupos: 100 * 25s timeout cURL = potencialmente 40min, mas na prática 5-10min
+set_time_limit(900); // 15 minutos
+ignore_user_abort(true); // continua mesmo se navegador fechar a conexão
+
 $input = json_decode(file_get_contents('php://input'), true) ?? [];
 $id    = (int)($input['id'] ?? 0);
 if (!$id) jsonResponse(['ok' => false, 'error' => 'ID inválido'], 400);
@@ -100,6 +105,28 @@ if (!$evo_url || !$evo_instance || !$evo_apikey) {
     jsonResponse(['ok' => false, 'error' => 'Evolution API não configurada em Config.'], 422);
 }
 
+// Pré-check: WhatsApp conectado antes de tentar enviar pra N grupos
+$ch_check = curl_init("$evo_url/instance/connectionState/$evo_instance");
+curl_setopt_array($ch_check, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_HTTPHEADER     => ['Content-Type: application/json', "apikey: $evo_apikey"],
+    CURLOPT_TIMEOUT        => 10,
+    CURLOPT_SSL_VERIFYPEER => false,
+]);
+$check_resp = json_decode(curl_exec($ch_check), true);
+$check_http = curl_getinfo($ch_check, CURLINFO_HTTP_CODE);
+curl_close($ch_check);
+
+if ($check_http >= 200 && $check_http < 300) {
+    $estado = $check_resp['instance']['state'] ?? $check_resp['state'] ?? 'unknown';
+    if ($estado !== 'open') {
+        jsonResponse([
+            'ok'    => false,
+            'error' => "WhatsApp desconectado (estado: $estado). Vá em Config → Reconectar WhatsApp.",
+        ], 422);
+    }
+}
+
 $headers  = ['Content-Type: application/json', "apikey: $evo_apikey"];
 $enviados = 0;
 $erros    = [];
@@ -140,15 +167,28 @@ foreach ($grupos as $grupo) {
         CURLOPT_HTTPHEADER     => $headers,
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT        => 25,
+        CURLOPT_SSL_VERIFYPEER => false,
     ]);
-    $resp = json_decode(curl_exec($ch), true);
+    $resp_raw = curl_exec($ch);
+    $curl_err = curl_error($ch);
     $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
 
-    if (isset($resp['key']) || ($http >= 200 && $http < 300)) {
+    $resp = json_decode($resp_raw, true) ?: [];
+
+    $sucesso = ($http >= 200 && $http < 300)
+        || isset($resp['key'])
+        || (($resp['status'] ?? '') === 'PENDING');
+
+    if ($sucesso) {
         $enviados++;
+        $db->prepare('INSERT INTO historico (link_id, grupo_id, status, mensagem_erro) VALUES (NULL, ?, ?, NULL)')
+           ->execute([$grupo['id'], 'sucesso']);
     } else {
-        $erros[] = ($resp['message'] ?? "HTTP $http");
+        $erro = $curl_err ?: ($resp['message'] ?? $resp['error'] ?? $resp_raw ?? "HTTP $http");
+        $erros[] = $erro;
+        $db->prepare('INSERT INTO historico (link_id, grupo_id, status, mensagem_erro) VALUES (NULL, ?, ?, ?)')
+           ->execute([$grupo['id'], 'erro', substr((string)$erro, 0, 500)]);
     }
 }
 

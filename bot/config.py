@@ -1,5 +1,5 @@
 """
-config.py — Lê as configurações salvas no banco SQLite do Viana Promo.
+config.py — Lê as configurações salvas no banco SQLite do ModaFem.
 O bot reutiliza o mesmo banco do painel PHP para não duplicar estado.
 """
 import sqlite3
@@ -19,7 +19,7 @@ class _BRTFormatter(logging.Formatter):
         return dt.strftime(datefmt or '%Y-%m-%d %H:%M:%S')
 
 # Caminho do banco — relativo à raiz do projeto
-DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'database', 'viana.db')
+DB_PATH = os.path.join(os.path.dirname(__file__), '..', 'database', 'modafem.db')
 LOG_PATH = os.path.join(os.path.dirname(__file__), '..', 'storage', 'bot.log')
 
 def setup_logging(name: str) -> logging.Logger:
@@ -32,10 +32,14 @@ def setup_logging(name: str) -> logging.Logger:
             datefmt='%Y-%m-%d %H:%M:%S'
         )
 
-        # Handler de arquivo — FileHandler simples (RotatingFileHandler tem bug no Windows)
+        # Handler de arquivo com rotação: 5MB × 5 arquivos = ~25MB máximo
+        # delay=True: não abre o arquivo até o primeiro write (resolve issue no Windows com múltiplos processos)
         try:
             os.makedirs(os.path.dirname(LOG_PATH), exist_ok=True)
-            fh = logging.FileHandler(LOG_PATH, mode='a', encoding='utf-8')
+            fh = RotatingFileHandler(
+                LOG_PATH, mode='a', maxBytes=5 * 1024 * 1024,
+                backupCount=5, encoding='utf-8', delay=True,
+            )
             fh.setFormatter(fmt)
             logger.addHandler(fh)
         except PermissionError:
@@ -81,3 +85,5 @@ def set_value(chave: str, valor: str) -> None:
     )
     conn.commit()
     conn.close()
+
+

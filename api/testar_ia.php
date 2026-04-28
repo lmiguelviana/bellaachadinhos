@@ -30,8 +30,8 @@ curl_setopt_array($ch, [
     CURLOPT_HTTPHEADER     => [
         'Content-Type: application/json',
         'Authorization: Bearer ' . $apikey,
-        'HTTP-Referer: http://localhost/viana',
-        'X-Title: Viana Promo',
+        'HTTP-Referer: http://localhost/lojamiguel',
+        'X-Title: ModaFem',
     ],
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_TIMEOUT        => 20,

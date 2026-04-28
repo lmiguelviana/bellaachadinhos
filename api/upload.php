@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 require_once __DIR__ . '/../app/db.php';
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/helpers.php';
@@ -47,4 +47,4 @@ jsonResponse([
     'path' => $destPath,
     'url'  => BASE . '/uploads/' . $nome,
 ]);
-
+

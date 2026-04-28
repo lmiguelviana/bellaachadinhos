@@ -24,6 +24,7 @@ $maxId = (int)($db->query("SELECT COALESCE(MAX(id),0) FROM ofertas")->fetchColum
 $stmt = $db->prepare("SELECT * FROM ofertas $where ORDER BY coletado_em DESC LIMIT $por_pag OFFSET $offset");
 $stmt->execute($params);
 $ofertas = $stmt->fetchAll();
+$enviaveisPagina = array_values(array_filter($ofertas, fn($o) => !in_array($o['status'], ['rejeitada', 'enviada'], true)));
 
 // Contadores por status
 $contadores = $db->query("SELECT status, COUNT(*) as c FROM ofertas GROUP BY status")->fetchAll();
@@ -95,6 +96,16 @@ toast();
     <?php endforeach; ?>
 
     <div class="ml-auto flex items-center gap-2">
+        <button onclick="enviarPagina()" id="btn-enviar-pagina"
+            <?= empty($enviaveisPagina) ? 'disabled' : '' ?>
+            title="Envia manualmente todas as ofertas pendentes visíveis nesta página"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed transition">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+            </svg>
+            Enviar página
+            <span id="enviar-pagina-count" class="text-xs bg-emerald-500 px-1.5 py-0.5 rounded-full"><?= count($enviaveisPagina) ?></span>
+        </button>
         <button onclick="limparFila('rejeitada')" title="Apaga só as rejeitadas"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium border border-gray-200 bg-white text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
@@ -112,6 +123,13 @@ toast();
                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
             Rodar Bot Agora
+        </button>
+        <button onclick="pararBot()" id="btn-stop-bot"
+            class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
+            Parar Bot
         </button>
     </div>
 </div>
@@ -177,7 +195,7 @@ toast();
                         </a>
                         <?php if ($o['status'] !== 'rejeitada' && $o['status'] !== 'enviada'): ?>
                             <!-- Enviar -->
-                            <button onclick="enviarOferta(<?= $o['id'] ?>, this)"
+                            <button type="button" data-enviar-id="<?= $o['id'] ?>" onclick="enviarOferta(<?= $o['id'] ?>, this)"
                                 title="Enviar agora para o WhatsApp"
                                 class="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -214,7 +232,7 @@ toast();
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                 Enviada
                             </span>
-                            <button onclick="enviarOferta(<?= $o['id'] ?>, this)"
+                            <button type="button" onclick="enviarOferta(<?= $o['id'] ?>, this)"
                                 title="Reenviar para o WhatsApp"
                                 class="flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 hover:bg-emerald-600 hover:text-white text-gray-500 text-xs font-medium rounded-lg transition">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -230,7 +248,7 @@ toast();
                                 </svg>
                             </button>
                         <?php elseif ($o['status'] === 'adiada'): ?>
-                            <button onclick="enviarOferta(<?= $o['id'] ?>, this)"
+                            <button type="button" data-enviar-id="<?= $o['id'] ?>" onclick="enviarOferta(<?= $o['id'] ?>, this)"
                                 title="Enviar agora"
                                 class="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg transition">
                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -347,6 +365,39 @@ function rodarBot() {
         });
 }
 
+function pararBot() {
+    if (!confirm('Parar o bot agora? A oferta que estiver no meio do processamento pode ficar para a próxima rodada.')) return;
+
+    const btn = document.getElementById('btn-stop-bot');
+    const log = document.getElementById('bot-log');
+    const logTxt = document.getElementById('bot-log-texto');
+    const originalHtml = btn.innerHTML;
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span> Parando...';
+    log.classList.remove('hidden');
+
+    fetch(BASE + '/api/bot_stop.php', {method: 'POST'})
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+
+            if (data.ok) {
+                logTxt.textContent = (data.message || 'Bot parado.') + '\n';
+                showToast(data.message || 'Bot parado.');
+            } else {
+                logTxt.textContent = data.error || 'Erro ao parar o bot.';
+                showToast(data.error || 'Erro ao parar o bot.', 'error');
+            }
+        })
+        .catch(() => {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml;
+            showToast('Erro de rede ao parar o bot.', 'error');
+        });
+}
+
 function limparFila(tipo) {
     const msg = tipo === 'rejeitada'
         ? 'Apagar TODAS as ofertas rejeitadas? Isso não pode ser desfeito.'
@@ -370,37 +421,92 @@ function limparFila(tipo) {
         .catch(() => showToast('Erro de rede.', 'error'));
 }
 
-function enviarOferta(id, btn) {
-    if (!confirm('Enviar esta oferta agora para todos os grupos ativos?')) return;
+async function enviarOferta(id, btn, confirmar = true) {
+    if (confirmar && !confirm('Enviar esta oferta agora para todos os grupos ativos?')) return {ok: false, cancelado: true};
 
     const card = document.getElementById('oferta-' + id);
+    const originalHtml = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"/><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"/></svg> Enviando...';
 
-    fetch(BASE + '/api/oferta_enviar.php', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({id})
-    })
-    .then(r => r.json())
-    .then(data => {
+    try {
+        const r = await fetch(BASE + '/api/oferta_enviar.php', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify({id})
+        });
+        const data = await r.json().catch(() => ({ok: false, error: 'HTTP ' + r.status}));
+        if (!r.ok && !data.error) data.error = 'HTTP ' + r.status;
+        console.log('Resposta:', data);
         if (data.ok) {
-            showToast(data.message);
-            // Atualiza o card visualmente sem recarregar
-            const badgeEl = card.querySelector('.text-xs.font-semibold.px-2');
-            if (badgeEl) { badgeEl.textContent = 'Enviada'; badgeEl.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800'; }
-            btn.closest('.flex.items-center.gap-2').innerHTML = '<span class="text-xs text-emerald-600 font-medium flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>Enviada</span>';
+            if (confirmar) showToast(data.message);
+            const badgeEl = card?.querySelector('.text-xs.font-semibold.px-2');
+            if (badgeEl) {
+                badgeEl.textContent = 'Enviada';
+                badgeEl.className = 'text-xs font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800';
+            }
+
+            const actions = btn.parentElement;
+            if (actions) {
+                actions.innerHTML = '<span class="text-xs text-emerald-600 font-medium flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>Enviada</span>';
+            }
+            atualizarBotaoEnviarPagina();
+            return data;
         } else {
             btn.disabled = false;
-            btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg> Enviar';
-            showToast(data.error || 'Erro ao enviar.', 'error');
+            btn.innerHTML = originalHtml;
+            if (confirmar) showToast(data.error || 'Erro ao enviar.', 'error');
+            return data;
         }
-    })
-    .catch(() => {
+    } catch (err) {
+        console.log('Erro:', err);
         btn.disabled = false;
-        btn.innerHTML = 'Enviar';
-        showToast('Erro de rede.', 'error');
-    });
+        btn.innerHTML = originalHtml;
+        const data = {ok: false, error: 'Erro: ' + err.message};
+        if (confirmar) showToast(data.error, 'error');
+        return data;
+    }
+}
+
+function atualizarBotaoEnviarPagina() {
+    const botoes = document.querySelectorAll('[data-enviar-id]:not(:disabled)');
+    const btn = document.getElementById('btn-enviar-pagina');
+    const count = document.getElementById('enviar-pagina-count');
+    if (count) count.textContent = botoes.length;
+    if (btn) btn.disabled = botoes.length === 0;
+}
+
+async function enviarPagina() {
+    const botoes = Array.from(document.querySelectorAll('[data-enviar-id]:not(:disabled)'));
+    if (!botoes.length) {
+        showToast('Nenhuma oferta pendente nesta página.', 'error');
+        return;
+    }
+    if (!confirm(`Enviar ${botoes.length} oferta(s) desta página para todos os grupos ativos?`)) return;
+
+    const btnPagina = document.getElementById('btn-enviar-pagina');
+    const htmlOriginal = btnPagina.innerHTML;
+    btnPagina.disabled = true;
+
+    let ok = 0;
+    for (let i = 0; i < botoes.length; i++) {
+        btnPagina.innerHTML = `Enviando ${i + 1}/${botoes.length}...`;
+        const id = Number(botoes[i].dataset.enviarId);
+        const data = await enviarOferta(id, botoes[i], false);
+        if (data?.ok) {
+            ok++;
+        } else {
+            btnPagina.innerHTML = htmlOriginal;
+            atualizarBotaoEnviarPagina();
+            showToast(data?.error || `Falha ao enviar oferta ${id}.`, 'error');
+            return;
+        }
+    }
+
+    btnPagina.innerHTML = htmlOriginal;
+    atualizarBotaoEnviarPagina();
+    showToast(`✅ ${ok} oferta(s) enviadas desta página.`);
 }
 </script>
 

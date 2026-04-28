@@ -1,8 +1,8 @@
-# Sistema Viana Promo — Documentação Técnica
-> Atualizado em: 2026-04-25
+﻿# Sistema ModaFem — Documentação Técnica
+> Atualizado em: 2026-04-28 — Limites de coleta/envio por ciclo; config.php reorganizada
 
 ## Visão Geral
-Plataforma de automação de marketing de afiliados fitness. O sistema busca ofertas do **Mercado Livre** e **Magazine Luiza**, gera textos de vendas (via IA OpenRouter ou template fixo) e envia automaticamente para grupos WhatsApp via Evolution API. Portal público em `/` (branding **CasaFit**) exibe as ofertas enviadas. Página `/bio` funciona como Linktree editável.
+Plataforma de automação de marketing de afiliados moda feminina. O sistema busca ofertas do **Mercado Livre** e **Magazine Luiza**, gera textos de vendas (via IA OpenRouter ou template fixo) e envia automaticamente para grupos WhatsApp via Evolution API. Portal público em `/` (branding **ModaFem**) exibe as ofertas enviadas. Página `/bio` funciona como Linktree editável.
 
 ---
 
@@ -32,19 +32,20 @@ O bot é disparado via painel (`/v-admin` → "Forçar Agora") ou cron Docker a 
 
 ```
 viana/
-├── portal.php          # Portal público CasaFit (raiz /) — sem login
+├── portal.php          # Portal público ModaFem (raiz /) — sem login
 ├── index.php           # Dashboard admin (rota /v-admin)
 ├── slides.php          # Gestão de slides do portal (admin)
 ├── linktree.php        # Gestão do bio/Linktree (admin) — rota /linktree
 ├── bio.php             # Página pública tipo Linktree — rota /bio
 ├── termos.php          # Termos de Uso & Privacidade — rota /termos
-├── 404.php             # Página 404 personalizada CasaFit
+├── 404.php             # Página 404 personalizada ModaFem
 ├── links.php           # Gestão manual de links de afiliado
 ├── grupos.php          # Gerenciar grupos do WhatsApp
 ├── agenda.php          # Agendamentos de disparo manual
 ├── historico.php       # Log de envios (paginado, com filtros)
-├── fila.php            # Fila de ofertas (Enviar / Adiar / Remover / Rejeitar)
-├── config.php          # Configurações globais (Evolution, ML, Magalu, IA/Template, bot, portal, logo)
+├── fila.php            # Fila de ofertas (Enviar página / Enviar / Adiar / Remover / Rejeitar)
+├── config.php          # Configurações — 6 seções separadas com forms independentes:
+│                       #   WhatsApp · Mercado Livre (+ OAuth) · Magalu · Shopee · Bot & Automação · Logo
 ├── usuarios.php        # Gerenciar usuários do painel
 ├── perfil.php          # Perfil do usuário (foto, nome, senha)
 ├── logs.php            # Visualizador de logs ao vivo (polling 4s, UTF-8 seguro)
@@ -53,8 +54,9 @@ viana/
 │
 ├── bot/
 │   ├── main.py             # Orquestrador: roda pipeline ou steps isolados via args
-│   ├── coletor.py          # ML API; ~90 keywords fitness; dedup por preço + nome_norm 7d; retry 429
+│   ├── coletor.py          # ML API; ~90 keywords moda feminina; dedup por preço + nome_norm 7d; retry 429
 │   ├── coletor_magalu.py   # Magalu scraping (__NEXT_DATA__); ~70 keywords; dedup por preço + nome_norm 7d
+│   ├── coletor_shopee.py   # Shopee API GraphQL (getProductOffers + generateShortLink); ~80 keywords; prefixo SHP_
 │   ├── gerador.py          # Gera copy via IA (OpenRouter) OU template fixo (usar_ia=0)
 │   ├── enriquecedor.py     # Baixa imagens de produtos para /uploads/
 │   ├── emissor.py          # Envia via Evolution API; pausa configurável entre ofertas
@@ -95,9 +97,9 @@ viana/
 │
 ├── uploads/            # Imagens de produtos, logos, avatares, slides
 ├── assets/app.css      # Design system (btn-primary, input, label, badges, modais)
-├── database/viana.db   # SQLite — banco central
+├── database/modafem.db   # SQLite — banco central
 ├── Dockerfile          # Ubuntu 22.04 + Apache + PHP 8.1 + Python3 + Cron
-├── .htaccess           # Dev (XAMPP): RewriteBase /viana/
+├── .htaccess           # Dev (XAMPP): RewriteBase /lojamiguel/
 └── .htaccess.production # VPS (Docker): RewriteBase /
 ```
 
@@ -114,7 +116,7 @@ viana/
 | `agendamentos` | Agendamentos de disparo (link → grupo × dias/horário) |
 | `historico` | Log de todos os envios (manuais e automáticos) |
 | `usuarios` | Usuários do painel (nome, email, senha bcrypt, foto_path) |
-| `ofertas` | Ofertas coletadas pelo bot com status de pipeline |
+| `ofertas` | Ofertas coletadas pelo bot com status de pipeline e categoria do portal |
 | `blacklist` | IDs de produtos rejeitados — nunca coletados novamente |
 | `slides` | Slides do portal público (imagem, titulo, subtitulo, link, ordem) |
 | `bio_links` | Links da página /bio (tipo Linktree) — icone, cor, ordem |
@@ -145,8 +147,15 @@ CREATE TABLE bio_links (
 | `ml_access_token` | — | Token de acesso ML (dura 6h; renovado automaticamente) |
 | `ml_refresh_token` | — | Token de renovação ML (dura ~6 meses; rotacionado a cada uso) |
 | `ml_token_expires` | — | Timestamp Unix de expiração do access_token |
+| `ml_limite_por_passada` | `0` | Máx. produtos novos do ML por rodada do bot (0 = ilimitado) |
 | `magalu_smttag` | `''` | ID de parceiro Magalu (parceiromagalu.com.br) |
 | `magalu_ativo` | `0` | `1` = ativa coleta Magalu no pipeline |
+| `magalu_limite_por_passada` | `0` | Máx. produtos novos do Magalu por rodada (0 = ilimitado) |
+| `shopee_app_id` | `''` | APP ID da API de afiliados Shopee |
+| `shopee_app_secret` | `''` | APP Secret da API de afiliados Shopee (SHA256 plain: `appid+ts+payload+secret`) |
+| `shopee_ativo` | `0` | `1` = ativa coleta Shopee no pipeline |
+| `shopee_limite_por_passada` | `50` | Máx. produtos novos da Shopee por rodada |
+| `bot_max_envios_por_ciclo` | `0` | Máx. ofertas enviadas ao WhatsApp por ciclo (0 = envia tudo pronto) |
 | `openrouter_apikey` | — | API Key do OpenRouter (`sk-or-...`) |
 | `openrouter_model` | `minimax/minimax-01:free` | Modelo selecionado |
 | `usar_ia` | `0` | `1` = gera via OpenRouter; `0` = usa template fixo |
@@ -157,12 +166,15 @@ CREATE TABLE bio_links (
 | `bot_intervalo_horas` | `6` | Intervalo entre ciclos completos do bot |
 | `bot_ultimo_run` | — | Timestamp da última execução |
 | `bot_intervalo_entre_ofertas` | `0` | Pausa em minutos entre cada oferta enviada |
+| `bot_dias_min_reenvio` | `30` | Dias mínimos antes de recoletar um produto já enviado (anti-reenvio) |
+| `bot_queda_minima_pct` | `5` | Queda % mínima de preço pra recoletar produto após janela (anti-reenvio) |
 | `portal_banner_ativo` | `1` | Exibe o banner hero no portal público |
 | `portal_banner_titulo` | — | Título do banner |
 | `portal_banner_subtitulo` | — | Subtítulo do banner |
+| `portal_social_links` | `''` | JSON com links sociais do portal (texto, URL e ícone) |
 | `system_logo_url` | `''` | URL pública do logo enviado |
 | `system_logo_path` | `''` | Caminho físico do logo no servidor |
-| `bio_nome` | `CasaFit Ofertas` | Nome exibido na página /bio |
+| `bio_nome` | `ModaFem Ofertas` | Nome exibido na página /bio |
 | `bio_descricao` | `''` | Descrição exibida no /bio |
 | `bio_avatar_path` | `''` | Caminho do avatar da página /bio |
 
@@ -179,10 +191,13 @@ CREATE TABLE bio_links (
 **Ações disponíveis na fila:**
 | Botão | Ícone | Efeito | Bot recoleta? |
 |-------|-------|--------|--------------|
+| Enviar página | avião verde | Envia manualmente todas as ofertas pendentes visíveis na página atual, uma por uma | não |
 | Enviar | avião verde | Envia agora pro WhatsApp | não |
 | Adiar | relógio laranja | `status=adiada`, some da fila, fica na aba "Adiadas" | não (dedup por preço + nome_norm) |
 | Remover | lixo vermelho | `DELETE` da tabela, sem blacklist | **sim** (próximo ciclo) |
 | Rejeitar | círculo riscado | `status=rejeitada` + blacklist permanente | nunca |
+
+**Envio manual em lote:** o botão `Enviar página` usa o mesmo endpoint do envio individual (`api/oferta_enviar.php`), mas percorre apenas os cards pendentes carregados na página atual. Ofertas `enviada` e `rejeitada` não entram no lote, evitando reenvio acidental. Se uma oferta falhar, o lote para e mostra o erro.
 
 ---
 
@@ -190,16 +205,20 @@ CREATE TABLE bio_links (
 
 ### `main.py` — Modos de Execução
 ```bash
-python main.py              # pipeline completo (ML + Magalu + gerar + enriquecer + enviar)
-python main.py --coletar    # só coleta (ML + Magalu)
-python main.py --gerar      # só gera textos
-python main.py --enriquecer # só baixa imagens
-python main.py --enviar     # só envia
+python main.py                   # pipeline completo (ML + Magalu + Shopee + gerar + enriquecer + enviar)
+python main.py --coletar         # só coleta (ML + Magalu + Shopee)
+python main.py --coletar-shopee  # só coleta da Shopee
+python main.py --gerar           # só gera textos
+python main.py --enriquecer      # só baixa imagens
+python main.py --enviar          # só envia
 ```
 
+### Categorias das ofertas
+Toda oferta coletada recebe a coluna `categoria`, usada pelo portal para filtrar os cards já enviados. Categorias atuais: `vestidos`, `blusas`, `calcas`, `conjuntos`, `casacos`, `bolsas`, `calcados`, `acessorios`.
+
 ### 1. `coletor.py` — Mercado Livre
-- Busca via `/highlights` (categoria Esportes) + **~90 palavras-chave** fitness
-- Categorias cobertas: Suplementos, Equipamentos de cardio (esteira, bike, elíptico), Musculação (barras, anilhas, racks, bancos), Roupas, Calçados, Acessórios
+- Busca via `/highlights` (categorias moda feminina MLB1430/1196/1455) + **~100 palavras-chave**
+- Respeita `ml_limite_por_passada`: para quando atinge N inserts bem-sucedidos (0 = ilimitado)
 - Dedup em dois níveis:
   1. **produto + preço** — mesmo `produto_id_externo` com mesmo `preco_por` → ignorado indefinidamente
   2. **nome normalizado (7 dias)** — `nome_norm` remove sabor/cor/tamanho/peso; se variação do mesmo produto foi coletada nos últimos 7 dias, ignora (evita "Whey Chocolate" + "Whey Baunilha" + "Whey Morango" na mesma semana)
@@ -209,13 +228,30 @@ python main.py --enviar     # só envia
 ### 2. `coletor_magalu.py` — Magazine Luiza
 - Scraping via `__NEXT_DATA__` do Next.js — extrai JSON embutido no HTML
 - Tenta 4 caminhos no JSON: `data.products`, `search.products`, `products`, `initialState.search.products`
-- **~70 palavras-chave** fitness (mesmo universo do ML)
+- **~70 palavras-chave** moda feminina (mesmo universo do ML)
+- Respeita `magalu_limite_por_passada`: para quando atinge N inserts (0 = ilimitado)
 - Link de afiliado: `url + ?smttag={ID}&utm_source=parceiro&utm_medium=afiliado`
 - Prefixo no banco: `MGZ_` (ex: `MGZ_123456`)
 - Dedup: mesmos dois níveis (produto+preço e nome_norm 7 dias)
 - Delay de **3s** entre keywords; retry 3x em 429
 
-### 3. `gerador.py` — Dois modos
+### 3. `coletor_shopee.py` — Shopee Afiliados
+- API GraphQL oficial: `https://open-api.affiliate.shopee.com.br/graphql`
+- Autenticação **SHA256 puro** (não HMAC): `signature = sha256(app_id + timestamp + payload + app_secret)`
+- Header: `Authorization: SHA256 Credential={app_id}, Timestamp={ts}, Signature={sig}`
+- Query `productOfferV2` com `keyword`, `page`, `limit=50`, `sortType=2` (vendas) → filtra desconto mínimo e preço máximo
+- Mutation `generateShortLink` gera link curto `shope.ee/...` com subIds `['modafem','whatsapp']`
+- **~80 palavras-chave** moda feminina (mesmo universo ML/Magalu)
+- Prefixo no banco: `SHP_` (ex: `SHP_itemId_shopId`)
+- Preços vêm como **string em BRL** (ex: `"29.99"`) — parsing via `float()`
+- Dedup: mesmos dois níveis (produto+preço e nome_norm 7 dias)
+- Delay de **2s** entre keywords, **0.7s** entre chamadas `generateShortLink`; retry 3x em 429
+- Rate limit da API: 100 req/min (erro 10030 quando excedido)
+- Requer credenciais em Config → Shopee (`shopee_app_id` + `shopee_app_secret`)
+- Ignora produtos sem desconto real (`priceMax <= priceMin`) e respeita `bot_desconto_minimo`
+- Respeita `shopee_limite_por_passada` (padrão 50; para quando atinge N inserts)
+
+### 4. `gerador.py` — Dois modos
 **Modo IA (`usar_ia=1`):** chama OpenRouter com modelo configurado; fallback automático para template.
 
 **Modo Template (`usar_ia=0`):** gera mensagem instantaneamente sem chamada externa.
@@ -225,9 +261,13 @@ Download da `imagem_url` para `/uploads/`.
 
 ### 5. `emissor.py`
 - Processa ofertas `status='pronta'`, envia para todos os grupos ativos
-- Prioridade: arquivo local → URL externa → texto puro
+- Respeita `bot_max_envios_por_ciclo`: trunca a lista antes de começar (0 = envia tudo)
+- Pré-check de conexão WhatsApp antes de iterar — aborta se estado != `open`
+- Só marca oferta como `enviada` se pelo menos 1 grupo recebeu com sucesso
+- Prioridade de mídia: arquivo local → URL externa → texto puro
 - Intervalo de **5s** entre grupos (anti-bloqueio WhatsApp)
-- Pausa **configurável** entre ofertas (`bot_intervalo_entre_ofertas`)
+- Pausa **configurável** entre ofertas (`bot_intervalo_entre_ofertas` em minutos)
+- Aborta o ciclo inteiro se detectar erro "Connection Closed" (WhatsApp caiu durante envio)
 
 ---
 
@@ -248,20 +288,20 @@ Se o SQLite estiver travado quando `_salvar_tokens()` rodar, o novo refresh_toke
 
 ---
 
-## Portal Público (`portal.php`) — CasaFit
+## Portal Público (`portal.php`) — ModaFem
 
 Página pública em `/` — não requer login.
 
 ### Componentes
 | Componente | Descrição |
 |-----------|-----------|
-| Header fixo | Logo CasaFit + link Grupo WhatsApp + ícone Instagram |
+| Header fixo | Logo ModaFem + links sociais configuráveis em `/config` |
 | Slider | Slides gerenciados em `/slides`; auto-avanço 5s |
-| Filtros | Pills (Todas / Suplementos / Roupas / Calçados / Equipamentos / Acessórios) |
+| Filtros | Pills por categoria: Todas, Vestidos, Blusas & Tops, Calças, Conjuntos, Casacos, Bolsas, Calçados, Acessórios |
 | Grid de ofertas | 2–6 colunas responsivas; badge ML (laranja) / MGZ (azul) |
 | Paginação | 24 por página |
 | Social proof | Notificação "Fulano acabou de pegar essa oferta" — aparece 10s após carregar, repete a cada 45s, dura 6s; 100 nomes brasileiros aleatórios |
-| Footer | Links WhatsApp, Instagram, /bio, /termos; "Dev by lmiguelviana" |
+| Footer | Links sociais configuráveis, /bio, /termos; "Dev by lmiguelviana" |
 
 ### Tiers de cor do badge de desconto
 | Faixa | Cor |
@@ -330,7 +370,7 @@ RewriteRule ^ - [L]                        # ← DEPOIS
 ### Públicas
 | URL | Página |
 |-----|--------|
-| `/` | Portal CasaFit de achadinhos fitness |
+| `/` | Portal ModaFem de achadinhos moda feminina |
 | `/bio` | Página Linktree pública |
 | `/termos` | Termos de Uso & Privacidade |
 
@@ -346,7 +386,7 @@ RewriteRule ^ - [L]                        # ← DEPOIS
 | `/agenda` | Agendamentos |
 | `/historico` | Histórico de envios |
 | `/logs` | Logs do bot em tempo real |
-| `/config` | Configurações (Evolution, ML, Magalu, IA, Bot, Banner, Logo) |
+| `/config` | Configurações (Evolution, ML, Magalu, Shopee, IA, Bot, Banner, Logo) |
 | `/perfil` | Perfil do usuário |
 | `/usuarios` | Gerenciar usuários |
 
@@ -357,6 +397,7 @@ RewriteRule ^ - [L]                        # ← DEPOIS
 | Método | Endpoint | Descrição |
 |--------|----------|-----------|
 | POST | `BASE/api/bot_run.php` | Inicia o bot em background |
+| POST | `BASE/api/bot_stop.php` | Para o bot em execução usando `storage/bot.lock` |
 | POST | `BASE/api/oferta_enviar.php` | Envia uma oferta manualmente `{id}` |
 | POST | `BASE/api/fila.php?action=rejeitar` | Blacklist permanente `{id}` |
 | POST | `BASE/api/fila.php?action=adiar` | Adiar oferta (status=adiada) `{id}` |
@@ -370,6 +411,7 @@ RewriteRule ^ - [L]                        # ← DEPOIS
 | POST | `BASE/api/testar_ia.php` | Testa conexão com OpenRouter |
 | POST | `BASE/api/cron_test.php` | Simula/força execução do cron `{force: bool}` |
 | GET  | `BASE/api/log_tail.php` | Últimas 500 linhas do log (JSON) |
+| GET  | `BASE/api/health.php` | Health check (banco, bot, locks, dirs) — **público**, retorna 200 ou 503 |
 | POST | `BASE/api/fila_limpar.php` | Limpar fila `{tipo: rejeitada|todas}` |
 | POST | `BASE/api/upload.php` | Upload de imagem (JPG/PNG/WebP, max 5MB) |
 | POST | `BASE/api/enviar.php` | Enviar link manual para grupo |
@@ -392,6 +434,17 @@ Todas as respostas: `{ "ok": true/false, ... }` via `jsonResponse()`
 | Token ML "desconectava" | `_salvar_tokens()` sem WAL/busy_timeout — lock do SQLite perdia o refresh_token rotacionado | WAL + busy_timeout + 5 retries com backoff exponencial |
 | Mesmo produto voltando | Dedup por janela 48h expirava | Dedup por produto + preço — só recoleta se preço cair |
 | Variações (sabores/cores) repetindo | IDs externos diferentes, passavam pelo dedup | `nome_norm` (nome sem sabor/peso/cor) deduplicado por 7 dias |
+| Produtos repetidos na fila | Mesmo produto podia aparecer por fonte/variação diferente | Auditoria por `produto_id_externo` e por `nome_norm + preco_por`; se houver repetidos ativos, manter só o melhor/mais recente antes de enviar |
+| Mesmo produto reenviado em dias seguidos | Variação mínima de preço (R$29,99→R$30,02) burlava o dedup por preço | `bot/dedup.py` compartilhado: bloqueio absoluto de 30d após envio + queda mín de 5% para recoletar |
+| `Sincronizar Grupos` retornava HTTP 500 confuso | Evolution API com WhatsApp deslogado retorna 500 em `fetchAllGroups` | Pré-check do estado antes de buscar: se `state != 'open'`, mensagem amigável "Reconecte o WhatsApp" |
+| `Reconectar WhatsApp` falhava | Modal chamava `logout` numa instância já deslogada (Evolution rejeita) | Pula logout se `state != 'open'` e vai direto pro QR |
+| `Sincronizar Grupos` dava timeout cURL após 15s | Com 100+ grupos, Evolution leva 30-60s pra retornar `fetchAllGroups` | Timeout configurável no `request()`; `getGroups()` usa **90s** + `set_time_limit(120)` |
+| Envio manual mostrava erro mas tinha enviado | PHP `max_execution_time=30s` matava o script no meio dos N grupos | `set_time_limit(900)` + `ignore_user_abort(true)` em `oferta_enviar.php` |
+| Oferta marcada como `enviada` mesmo se 0 grupos receberam | `UPDATE` rodava sem checar resultado dos envios | Conta `sucesso_oferta` por grupo; só atualiza status se ≥ 1 sucesso |
+| Bot continuava enviando 88 ofertas com WhatsApp deslogado | Sem pré-check antes do loop de envio | `whatsapp_conectado()` em emissor.py aborta se `state != 'open'`; também aborta no meio se erro = "Connection Closed" |
+| Bot rodando duplicado se cron + "Forçar Agora" simultâneos | Lock sobrescrevia sem checar se PID antigo está vivo | `_verificar_lock_existente()` valida PID via `os.kill(pid, 0)`; remove zumbis automaticamente |
+| `bot.log` crescendo infinito (sem rotação) | `FileHandler` simples sem limite | `RotatingFileHandler` 5MB × 5 arquivos (~25MB total) |
+| Token ML expirava no meio do ciclo do bot | Refresh acontecia só com 5min de margem; ciclo do bot dura ~15min | Margem aumentada pra **30 min** — refresh proativo evita falhas |
 | Portal mostrando dashboard | Rota raiz vinha depois da condição -f/-d no .htaccess | Mover `^/?$` para antes da condição de arquivo/diretório |
 | `database is locked` | `busy_timeout` após `journal_mode` | Reordenado: `busy_timeout` sempre primeiro |
 | Log vazio com emojis | `htmlspecialchars` com UTF-8 inválido retorna `""` | `ENT_SUBSTITUTE` + `mb_convert_encoding` |
@@ -403,15 +456,17 @@ Todas as respostas: `{ "ok": true/false, ... }` via `jsonResponse()`
 
 | Variável | Local (XAMPP) | VPS (EasyPanel) |
 |----------|--------------|------------------|
-| `APP_BASE` | não definida → `'/viana'` | `""` (vazio) |
-| `BASE` (PHP) | `/viana` | `` (string vazia) |
-| URL do portal | `localhost/viana/` | `dominio.com/` |
+| `APP_BASE` | não definida → `'/lojamiguel'` | `""` (vazio) |
+| `BASE` (PHP) | `/lojamiguel` | `` (string vazia) |
+| URL do portal | `localhost/lojamiguel/` | `dominio.com/` |
 | `.htaccess` usado | `.htaccess` | `.htaccess.production` (copiado pelo Dockerfile) |
 
 ---
 
 ## Próximos Passos
 1. Cadastrar no **parceiromagalu.com.br** com CPF e configurar `magalu_smttag`
-2. Métricas no Dashboard — cards de coletadas/enviadas hoje por fonte (ML / MGZ)
-3. Chatbot de consulta de ofertas via IA no painel
-4. Suporte a Amazon/Shopee além do ML
+2. Configurar **APP_ID e APP_SECRET da Shopee** quando chegarem (Config → Shopee) e ativar coleta
+3. Métricas no Dashboard — cards de coletadas/enviadas hoje por fonte (ML / MGZ / SHP)
+4. Chatbot de consulta de ofertas via IA no painel
+5. Suporte a Amazon além do ML/Magalu/Shopee
+

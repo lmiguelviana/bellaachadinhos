@@ -1,5 +1,5 @@
 """
-main.py — Orquestrador principal do bot Viana Promo.
+main.py — Orquestrador principal do bot ModaFem.
 
 Executa o pipeline completo na ordem:
   coletor → gerador → enriquecedor → emissor
@@ -23,20 +23,79 @@ log = config.setup_logging('MAIN')
 # ── Lock file com PID real ────────────────────────────────────────────────────
 LOCK_PATH = os.path.join(os.path.dirname(__file__), '..', 'storage', 'bot.lock')
 
+def _pid_vivo(pid: int) -> bool:
+    """True se o processo com este PID ainda existe (Linux + Windows)."""
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)  # signal 0 = só checa, não envia nada
+        return True
+    except (OSError, ProcessLookupError):
+        return False
+
+def _verificar_lock_existente() -> None:
+    """Se há lock com PID vivo, aborta. Se PID morto (zumbi), remove e segue."""
+    if not os.path.exists(LOCK_PATH):
+        return
+    try:
+        with open(LOCK_PATH) as f:
+            pid_antigo = int((f.read() or '0').strip())
+    except (ValueError, OSError):
+        pid_antigo = 0
+
+    if pid_antigo > 0 and _pid_vivo(pid_antigo):
+        log.warning(f'⚠️  Bot já está rodando (PID {pid_antigo}). Abortando para evitar duplicação.')
+        sys.exit(0)  # exit 0 — não é erro, é comportamento esperado
+
+    log.info(f'🧹 Lock zumbi removido (PID {pid_antigo} não está mais vivo)')
+    try:
+        os.remove(LOCK_PATH)
+    except FileNotFoundError:
+        pass
+
 def _gravar_lock():
     """Grava o PID real no lock file."""
     os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
     with open(LOCK_PATH, 'w') as f:
         f.write(str(os.getpid()))
 
+def _adquirir_lock() -> None:
+    """Cria o lock de forma atomica; se ja existe com PID vivo, aborta."""
+    os.makedirs(os.path.dirname(LOCK_PATH), exist_ok=True)
+    while True:
+        try:
+            fd = os.open(LOCK_PATH, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            with os.fdopen(fd, 'w') as f:
+                f.write(str(os.getpid()))
+            return
+        except FileExistsError:
+            try:
+                with open(LOCK_PATH) as f:
+                    pid_antigo = int((f.read() or '0').strip())
+            except (ValueError, OSError):
+                pid_antigo = 0
+
+            if pid_antigo > 0 and _pid_vivo(pid_antigo):
+                log.warning(f'Bot ja esta rodando (PID {pid_antigo}). Abortando para evitar duplicacao.')
+                sys.exit(0)
+
+            log.info(f'Lock zumbi removido (PID {pid_antigo} nao esta mais vivo)')
+            try:
+                os.remove(LOCK_PATH)
+            except FileNotFoundError:
+                pass
+
 def _remover_lock():
-    """Remove o lock file ao sair (normal ou por exceção)."""
+    """Remove o lock file ao sair (normal ou por exceção). Só remove se for o nosso PID."""
     try:
-        os.remove(LOCK_PATH)
-    except FileNotFoundError:
+        with open(LOCK_PATH) as f:
+            pid_no_arquivo = int((f.read() or '0').strip())
+        if pid_no_arquivo == os.getpid():
+            os.remove(LOCK_PATH)
+    except (FileNotFoundError, ValueError, OSError):
         pass
 
-_gravar_lock()
+_adquirir_lock()
 atexit.register(_remover_lock)  # garante remoção mesmo em crash
 
 
@@ -64,23 +123,25 @@ def pipeline_completo():
     log.info('=' * 60)
 
     if not verificar_config():
-        log.error('Configure as chaves em http://localhost/viana/config antes de rodar o bot.')
+        log.error('Configure as chaves em http://localhost/lojamiguel/config antes de rodar o bot.')
         return
 
     import coletor
     import coletor_magalu
+    import coletor_shopee
     import gerador
     import enriquecedor
     import emissor
 
     novas_ml     = coletor.coletar()
     novas_mgz    = coletor_magalu.coletar()
+    novas_shp    = coletor_shopee.coletar()
     geradas      = gerador.gerar_todas()
     imagens      = enriquecedor.enriquecer()
     enviados     = emissor.enviar()
 
     log.info('=' * 60)
-    log.info(f'📊 RESUMO: ML={novas_ml} | MGZ={novas_mgz} | textos={geradas} | imagens={imagens} | enviadas={enviados}')
+    log.info(f'📊 RESUMO: ML={novas_ml} | MGZ={novas_mgz} | SHP={novas_shp} | textos={geradas} | imagens={imagens} | enviadas={enviados}')
     log.info('=' * 60)
 
 
@@ -89,6 +150,10 @@ if __name__ == '__main__':
 
     if '--coletar' in args:
         import coletor; coletor.coletar()
+        import coletor_magalu; coletor_magalu.coletar()
+        import coletor_shopee; coletor_shopee.coletar()
+    elif '--coletar-shopee' in args:
+        import coletor_shopee; coletor_shopee.coletar()
     elif '--gerar' in args:
         import gerador; gerador.gerar_todas()
     elif '--enriquecer' in args:

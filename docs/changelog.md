@@ -1,4 +1,21 @@
-# Changelog — Viana Promo
+# Changelog — ModaFem
+
+## 2026-04-26 — Pivot para ModaFem (Loja de Roupas Femininas)
+
+### ✨ Rebranding e UI/UX Modernizado
+- **Portal Principal (`portal.php`):**
+  - Implementação de design *Glassmorphism* nos cards de oferta.
+  - Substituição de emojis nas categorias por texto limpo e minimalista para maior sobriedade.
+  - Botões de CTA ("Acessar Oferta") agora usam ícone SVG de sacola e efeito *Hover Lift* (flutuação).
+  - Rodapé atualizado para `bg-stone-800` garantindo alto contraste e leitura premium.
+- **Páginas Secundárias (`termos.php`, `bio.php`):**
+  - Remoção completa da cor verde (`emerald`) e ícones de raio (legado CasaFit/Achadinhos).
+  - Implementação do novo ícone de coração/moda em SVG em todos os headers e footers.
+  - Padronização da paleta `rose-500` e fundos `nude` para consistência de marca.
+- **Identidade Bio:** Atualização no banco de dados para "ModaFem Ofertas" e nova descrição focada em curadoria de moda feminina.
+- **Database Cleanup:** Reset do banco SQLite mantendo apenas o admin principal e eliminando dados de teste legados.
+
+---
 
 ## 2026-04-23 — Portal Público, Slides, Fixes de Bot e Infraestrutura
 
@@ -148,7 +165,7 @@
 
 **Solução:** Sistema de `BASE` dinâmico via variável de ambiente `APP_BASE`:
 ```php
-define('BASE', rtrim(getenv('APP_BASE') !== false ? (string)getenv('APP_BASE') : '/viana', '/'));
+define('BASE', rtrim(getenv('APP_BASE') !== false ? (string)getenv('APP_BASE') : '/lojamiguel', '/'));
 ```
 
 ---

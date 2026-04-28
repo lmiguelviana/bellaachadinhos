@@ -1,10 +1,10 @@
 """
-coletor.py — Busca ofertas FITNESS via API do Mercado Livre.
+coletor.py — Busca ofertas de MODA FEMININA via API do Mercado Livre.
 
 Fluxo confirmado e funcional (2026):
   1. Token de usuário (Authorization Code) com auto-refresh automático
-  2. [Fonte 1] Product IDs de highlights fitness via /highlights/MLB/category/MLB1276
-  3. [Fonte 2] Product IDs por palavras-chave fitness via /products/search
+  2. [Fonte 1] Product IDs em destaque de moda feminina via /highlights/MLB/category/MLB1430
+  3. [Fonte 2] Product IDs por palavras-chave de moda via /products/search
   4. Para cada produto: preço/desconto via /products/{pid}/items
   5. Nome e imagem via /products/{pid}
   6. Filtra, deduplica e salva na tabela `ofertas`
@@ -23,118 +23,119 @@ socket.setdefaulttimeout(20)
 
 sys.path.insert(0, os.path.dirname(__file__))
 import config
+import dedup
+import categorias
 
 log = config.setup_logging('COLETOR')
 
 # ── Fontes de produto ─────────────────────────────────────────────────────────
 
-# Categorias com highlights CONFIRMADOS para fitness
+# Categorias de moda feminina com highlights no Mercado Livre
 CATEGORIAS_HIGHLIGHTS = [
-    ('MLB1276', 'Esportes e Fitness'),  # Confirmado: suplementos, whey, creatina
+    ('MLB1430', 'Moda Feminina'),      # Roupas e acessórios femininos
+    ('MLB1196', 'Bolsas Femininas'),   # Bolsas, carteiras, mochilas
+    ('MLB1455', 'Calçados Femininos'), # Sandálias, scarpins, tênis femininos
 ]
 
-# Palavras-chave fitness/academia/saúde para busca complementar via /products/search
-KEYWORDS_FITNESS = [
-    # Suplementos
-    'whey protein',
-    'whey isolado',
-    'creatina',
-    'pre treino',
-    'bcaa aminoacido',
-    'colageno hidrolisado',
-    'vitamina d3',
-    'omega 3',
-    'glutamina',
-    'proteina vegana',
-    'hipercalorico massa muscular',
-    'albumina proteina',
-    'termogenico emagrecedor',
-    'multivitaminico esportivo',
-    'cafeina anidra',
-    # Academia / Musculação
-    'haltere musculacao',
-    'anilha musculacao',
-    'barra de supino',
-    'kettlebell',
-    'faixa elastica treino',
-    'elastico resistencia musculacao',
-    'luva musculacao',
-    'cinto musculacao',
-    'munhequeira musculacao',
-    'joelheira esportiva',
-    'corda pular fitness',
-    'step aerobico',
-    'roda abdominal exercicio',
-    'suporte paralela dip',
-    # Roupas e Calçados Fitness
-    'legging fitness feminina',
-    'legging academia cintura alta',
-    'calca legging compressao',
-    'conjunto academia feminino',
-    'shorts academia masculino',
-    'bermuda treino masculino',
-    'calca jogger masculino',
-    'top academia feminino',
-    'sutia esportivo academia',
-    'camiseta dry fit masculino',
-    'regata masculina academia',
-    'camiseta compressao masculino',
-    'blusa moletom treino feminino',
-    'jaqueta corta vento corrida',
-    'tenis corrida masculino',
-    'tenis corrida feminino',
-    'tenis academia feminino',
-    'tenis crossfit masculino',
-    'meia esportiva cano longo',
-    'kit roupa academia feminina',
-    # Vida saudável / Acessórios
-    'shakeira coqueteleira',
-    'garrafa termica esportiva',
-    'balanca bioimpedancia',
-    'monitor frequencia cardiaca',
-    'tapete yoga pilates',
-    'foam roller massagem',
-    'cinto corrida hidratacao',
-    'bolsa academia fitness',
-    # Equipamentos de cardio / máquinas
-    'esteira ergometrica',
-    'bicicleta ergometrica',
-    'bicicleta spinning',
-    'eliptico ergometrico',
-    'remo ergometrico',
-    'escada ergometrica',
-    # Bancos e suportes
-    'banco supino musculacao',
-    'banco de exercicios dobravel',
-    'rack barra musculacao',
-    'suporte haltere academia',
-    'torre de musculacao',
-    # Barras e pesos
-    'barra olimpica',
-    'barra reta musculacao',
-    'placa peso olimpica',
-    'caneleira de peso',
-    'colete de peso',
-    # Proteção articular
-    'tornozeleira academia',
-    'cotoveleira esportiva',
-    'bandagem elastica esportiva',
-    # Equipamentos funcionais
-    'bola pilates suica',
-    'mini band circulo elastico',
-    'bosu fitness',
-    'escada agilidade funcional',
-    'cones treino funcional',
-    'slam ball medicine ball',
-    # Nutrição / Alimentação saudável
-    'pasta amendoim proteica',
-    'barra proteica',
-    'aveia flocos',
-    'whey bar proteica',
-    # Acessórios extra
-    'suporte celular bicicleta',
-    'relogio smartwatch esportivo',
-    'fone ouvido esporte',
+# Palavras-chave de moda feminina para busca complementar via /products/search
+KEYWORDS_MODA = [
+    # Vestidos
+    'vestido feminino',
+    'vestido midi feminino',
+    'vestido longo feminino',
+    'vestido casual feminino',
+    'vestido festa feminino',
+    'vestido floral feminino',
+    'vestido plus size',
+    'vestido social feminino',
+    'vestido de malha feminino',
+    'vestido envelope feminino',
+    # Blusas e Tops
+    'blusa feminina',
+    'blusa cropped feminina',
+    'blusa manga longa feminina',
+    'camisa feminina',
+    'camisa social feminina',
+    'regata feminina',
+    'body feminino',
+    'top feminino',
+    'blusinha feminina',
+    'camisa xadrez feminina',
+    # Calças
+    'calca jeans feminina',
+    'calca feminina',
+    'legging feminina',
+    'calca social feminina',
+    'pantalona feminina',
+    'calca cargo feminina',
+    'calca jogger feminina',
+    'calca flare feminina',
+    'calca wide leg feminina',
+    'calca capri feminina',
+    # Saias
+    'saia feminina',
+    'saia midi feminina',
+    'saia longa feminina',
+    'saia jeans feminina',
+    'saia plissada feminina',
+    'saia evasê feminina',
+    'saia assimetrica feminina',
+    # Shorts e Bermudas
+    'short feminino',
+    'short jeans feminino',
+    'bermuda feminina',
+    'short saia feminino',
+    # Conjuntos
+    'conjunto feminino',
+    'conjunto moletom feminino',
+    'conjunto cropped feminino',
+    'conjunto de saia e blusa',
+    'conjunto calca e blusa',
+    'conjunto plus size feminino',
+    # Casacos e Jaquetas
+    'casaco feminino',
+    'jaqueta feminina',
+    'blazer feminino',
+    'jaqueta jeans feminina',
+    'sobretudo feminino',
+    'cardigan feminino',
+    'kimono feminino',
+    'trench coat feminino',
+    # Moda Íntima
+    'sutia feminino',
+    'calcinha feminina',
+    'conjunto lingerie feminino',
+    'pijama feminino',
+    'camisola feminina',
+    # Bolsas
+    'bolsa feminina',
+    'bolsa de couro feminina',
+    'bolsa tote feminina',
+    'bolsa clutch feminina',
+    'bolsa tiracolo feminina',
+    'mochila feminina',
+    'carteira feminina',
+    'bolsa de festa feminina',
+    # Calçados
+    'sandalia feminina',
+    'sandalia plataforma feminina',
+    'scarpin feminino',
+    'tenis feminino',
+    'sapatilha feminina',
+    'ankle boot feminino',
+    'mule feminino',
+    'chinelo feminino',
+    'bota cano alto feminina',
+    # Acessórios
+    'brinco feminino',
+    'colar feminino',
+    'pulseira feminina',
+    'anel feminino',
+    'cinto feminino',
+    'oculos de sol feminino',
+    'cachecol feminino',
+    'tiara feminina',
+    'chapeu feminino',
 ]
 
 ML_TOKEN_URL      = 'https://api.mercadolibre.com/oauth/token'
@@ -148,7 +149,7 @@ ML_PROD_ITEMS_URL = 'https://api.mercadolibre.com/products/{pid}/items'
 
 def _salvar_tokens(access: str, refresh: str, expires_in: int) -> None:
     """Salva tokens no banco com retry — crítico não perder o refresh_token rotacionado."""
-    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'viana.db')
+    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'modafem.db')
     for tentativa in range(5):
         try:
             conn = sqlite3.connect(db_path, timeout=15)
@@ -177,7 +178,9 @@ def obter_token() -> str | None:
     client_id     = config.get('ml_client_id', '')
     client_secret = config.get('ml_client_secret', '')
 
-    if access_token and expires_at > time.time() + 300:
+    # Refresh proativo: se vai expirar nos próximos 30min, renova agora
+    # (evita falhas no meio do ciclo do bot que dura ~15min)
+    if access_token and expires_at > time.time() + 1800:
         log.info('🔑 Token ML carregado (válido)')
         return access_token
 
@@ -329,34 +332,20 @@ def _normalizar_nome(nome: str) -> str:
 
 
 def ja_coletado(conn: sqlite3.Connection, produto_id: str, preco_por: float = None) -> bool:
-    """True se está na blacklist OU já foi coletado com este mesmo preço antes."""
-    try:
-        if conn.execute("SELECT 1 FROM blacklist WHERE produto_id_externo = ?", (produto_id,)).fetchone():
-            return True
-    except sqlite3.OperationalError:
-        pass
-    if preco_por is not None:
-        # Mesmo produto, mesmo preço → não coletar de novo (preço não mudou)
-        return conn.execute(
-            "SELECT 1 FROM ofertas WHERE produto_id_externo = ? AND preco_por = ?",
-            (produto_id, preco_por)
-        ).fetchone() is not None
-    # Fallback sem preço: usa janela 48h
-    return conn.execute(
-        "SELECT 1 FROM ofertas WHERE produto_id_externo = ? "
-        "AND coletado_em >= datetime('now', '-48 hours', 'localtime')",
-        (produto_id,)
-    ).fetchone() is not None
+    """Wrapper retrocompatível para dedup.deve_pular() — usado no pré-filtro sem nome_norm."""
+    pular, _ = dedup.deve_pular(conn, produto_id, preco_por, nome_norm=None)
+    return pular
 
 
 def salvar_oferta(conn, product_id, nome, nome_norm, preco_de, preco_por,
                   desconto, url_afiliado, imagem_url) -> None:
+    categoria = categorias.detectar_categoria(nome)
     conn.execute(
         """INSERT INTO ofertas
-           (fonte, produto_id_externo, nome, nome_norm, preco_de, preco_por,
+           (fonte, produto_id_externo, nome, nome_norm, categoria, preco_de, preco_por,
             desconto_pct, url_afiliado, imagem_url, status)
-           VALUES ('ML', ?, ?, ?, ?, ?, ?, ?, ?, 'nova')""",
-        (product_id, nome, nome_norm, preco_de, preco_por, desconto, url_afiliado, imagem_url)
+           VALUES ('ML', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'nova')""",
+        (product_id, nome, nome_norm, categoria, preco_de, preco_por, desconto, url_afiliado, imagem_url)
     )
     log.info(f'  ✅ {nome[:55]} — {desconto}% OFF — R${preco_por:.2f}')
 
@@ -388,13 +377,10 @@ def _processar_produto(conn, prod_id: str, token: str,
     nome      = (produto.get('name') or '').strip()
     nome_norm = _normalizar_nome(nome)
 
-    # Dedup por nome normalizado: bloqueia variações de sabor/cor/tamanho por 7 dias
-    if nome_norm and conn.execute(
-        "SELECT 1 FROM ofertas WHERE nome_norm = ? AND nome_norm != '' "
-        "AND coletado_em > datetime('now', '-7 days', 'localtime')",
-        (nome_norm,)
-    ).fetchone():
-        log.debug(f'  ⏭ Variação já coletada: {nome[:50]}')
+    # Dedup completa (inclui regras de reenvio recente + queda mínima de preço + variações)
+    pular, motivo = dedup.deve_pular(conn, prod_id, preco_por, nome_norm)
+    if pular:
+        log.debug(f'  ⏭ {nome[:50]} — {motivo}')
         return 0
 
     pictures     = produto.get('pictures', [])
@@ -420,7 +406,7 @@ def coletar() -> int:
     if not token:
         return 0
 
-    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'viana.db')
+    db_path = os.path.join(os.path.dirname(__file__), '..', 'database', 'modafem.db')
     conn = sqlite3.connect(db_path, timeout=10)
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('PRAGMA busy_timeout=10000')
@@ -446,31 +432,50 @@ def coletar() -> int:
     if migrados:
         log.info(f'🚫 Blacklist: {migrados} produto(s) bloqueado(s)')
 
+    try:
+        limite_passada = int(config.get('ml_limite_por_passada', '0') or '0')
+    except ValueError:
+        limite_passada = 0
+
     total_salvas = 0
 
-    # Fonte 1: Highlights da categoria Esportes e Fitness
+    def _atingiu_limite() -> bool:
+        return limite_passada > 0 and total_salvas >= limite_passada
+
+    # Fonte 1: Highlights das categorias de moda feminina
     for cat_id, cat_nome in CATEGORIAS_HIGHLIGHTS:
+        if _atingiu_limite():
+            log.info(f'   Limite da passada atingido ({total_salvas}/{limite_passada}) — interrompendo highlights.')
+            break
         log.info(f'🔍 Highlights: {cat_nome} ({cat_id})')
         ids = buscar_product_ids_highlights(cat_id, token)
         for prod_id in ids:
+            if _atingiu_limite():
+                break
             total_salvas += _processar_produto(conn, prod_id, token, partner_id, desconto_min, preco_max)
             time.sleep(0.3)
         conn.commit()  # libera lock após cada categoria
 
-    # Fonte 2: Palavras-chave fitness específicas
-    for i, keyword in enumerate(KEYWORDS_FITNESS):
-        log.info(f'🏋️  Keyword: "{keyword}"')
+    # Fonte 2: Palavras-chave de moda feminina
+    for i, keyword in enumerate(KEYWORDS_MODA):
+        if _atingiu_limite():
+            log.info(f'   Limite da passada atingido ({total_salvas}/{limite_passada}) — interrompendo keywords.')
+            break
+        log.info(f'👗  Keyword: "{keyword}"')
         ids = buscar_product_ids_keyword(keyword, token)
         for prod_id in ids:
+            if _atingiu_limite():
+                break
             total_salvas += _processar_produto(conn, prod_id, token, partner_id, desconto_min, preco_max)
             time.sleep(0.3)   # pausa entre produtos da mesma keyword
         conn.commit()         # libera lock após cada keyword
         time.sleep(2)         # respeita rate limit da ML API (~30 req/min por endpoint)
 
     conn.close()
-    log.info(f'✔ Coleta concluída — {total_salvas} novas ofertas FITNESS salvas')
+    log.info(f'✔ Coleta concluída — {total_salvas} novas ofertas de MODA FEMININA salvas')
     return total_salvas
 
 
 if __name__ == '__main__':
     coletar()
+

@@ -4,7 +4,7 @@ function getDB(): PDO {
     static $pdo = null;
     if ($pdo !== null) return $pdo;
 
-    $path = __DIR__ . '/../database/viana.db';
+    $path = __DIR__ . '/../database/modafem.db';
     $pdo = new PDO("sqlite:{$path}");
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
@@ -31,6 +31,7 @@ function getDB(): PDO {
         CREATE TABLE IF NOT EXISTS grupos (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nome TEXT NOT NULL,
+            categoria TEXT NOT NULL DEFAULT 'acessorios',
             group_jid TEXT NOT NULL UNIQUE,
             ativo INTEGER NOT NULL DEFAULT 1,
             criado_em DATETIME NOT NULL DEFAULT (datetime('now','localtime'))
@@ -82,9 +83,15 @@ function getDB(): PDO {
             ('bot_intervalo_horas', '6'),
             ('bot_ultimo_run', ''),
             ('bot_intervalo_entre_ofertas', '0'),
+            ('bot_dias_min_reenvio', '30'),
+            ('bot_queda_minima_pct', '5'),
+            ('bot_max_envios_por_ciclo', '0'),
+            ('ml_limite_por_passada', '0'),
+            ('magalu_limite_por_passada', '0'),
             ('portal_banner_ativo', '1'),
-            ('portal_banner_titulo', 'Melhores Ofertas Fitness'),
-            ('portal_banner_subtitulo', 'Suplementos, roupas e equipamentos com descontos todo dia'),
+            ('portal_banner_titulo', 'Melhores Ofertas de Moda Feminina'),
+            ('portal_banner_subtitulo', 'Roupas, bolsas e acessórios com descontos todo dia'),
+            ('portal_social_links', ''),
             ('system_logo_url', ''),
             ('system_logo_path', '');
     ");
@@ -105,6 +112,12 @@ function getDB(): PDO {
         'BOT_DESCONTO_MINIMO' => 'bot_desconto_minimo',
         'BOT_PRECO_MAXIMO'    => 'bot_preco_maximo',
         'USAR_IA'             => 'usar_ia',
+        'MAGALU_SMTTAG'       => 'magalu_smttag',
+        'MAGALU_ATIVO'        => 'magalu_ativo',
+        'SHOPEE_APP_ID'       => 'shopee_app_id',
+        'SHOPEE_APP_SECRET'   => 'shopee_app_secret',
+        'SHOPEE_ATIVO'        => 'shopee_ativo',
+        'SHOPEE_LIMITE_POR_PASSADA' => 'shopee_limite_por_passada',
     ];
     $seedStmt = $pdo->prepare(
         'UPDATE config SET valor = ? WHERE chave = ? AND (valor = \'\' OR valor IS NULL)'
@@ -168,6 +181,22 @@ function getDB(): PDO {
 
     // Migração: nome normalizado para dedup de variações (sabor/cor/tamanho)
     try { $pdo->exec("ALTER TABLE ofertas ADD COLUMN nome_norm TEXT NOT NULL DEFAULT ''"); } catch (\PDOException) {}
+    try { $pdo->exec("ALTER TABLE ofertas ADD COLUMN categoria TEXT NOT NULL DEFAULT 'acessorios'"); } catch (\PDOException) {}
+
+    // Migração: categoriza ofertas antigas para o portal.
+    $pdo->exec("
+        UPDATE ofertas SET categoria = CASE
+            WHEN lower(nome) LIKE '%vestido%' OR lower(nome) LIKE '%saia%' OR lower(nome) LIKE '%midi%' OR lower(nome) LIKE '%evase%' OR lower(nome) LIKE '%evasê%' THEN 'vestidos'
+            WHEN lower(nome) LIKE '%blusa%' OR lower(nome) LIKE '%camisa%' OR lower(nome) LIKE '%regata%' OR lower(nome) LIKE '%body%' OR lower(nome) LIKE '%cropped%' OR lower(nome) LIKE '%top %' OR lower(nome) LIKE '%blusinha%' THEN 'blusas'
+            WHEN lower(nome) LIKE '%calca%' OR lower(nome) LIKE '%calça%' OR lower(nome) LIKE '%legging%' OR lower(nome) LIKE '%pantalona%' OR lower(nome) LIKE '%jogger%' OR lower(nome) LIKE '%flare%' OR lower(nome) LIKE '%wide leg%' OR lower(nome) LIKE '%bermuda%' OR lower(nome) LIKE '%short%' THEN 'calcas'
+            WHEN lower(nome) LIKE '%conjunto%' OR lower(nome) LIKE '%moletom conjunto%' THEN 'conjuntos'
+            WHEN lower(nome) LIKE '%casaco%' OR lower(nome) LIKE '%jaqueta%' OR lower(nome) LIKE '%blazer%' OR lower(nome) LIKE '%sobretudo%' OR lower(nome) LIKE '%cardigan%' OR lower(nome) LIKE '%kimono%' OR lower(nome) LIKE '%trench%' THEN 'casacos'
+            WHEN lower(nome) LIKE '%bolsa%' OR lower(nome) LIKE '%mochila%' OR lower(nome) LIKE '%carteira%' OR lower(nome) LIKE '%clutch%' OR lower(nome) LIKE '%tote%' OR lower(nome) LIKE '%tiracolo%' THEN 'bolsas'
+            WHEN lower(nome) LIKE '%sandalia%' OR lower(nome) LIKE '%sandália%' OR lower(nome) LIKE '%scarpin%' OR lower(nome) LIKE '%sapatilha%' OR lower(nome) LIKE '%ankle%' OR lower(nome) LIKE '%mule%' OR lower(nome) LIKE '%bota%' OR lower(nome) LIKE '%tenis%' OR lower(nome) LIKE '%tênis%' THEN 'calcados'
+            ELSE 'acessorios'
+        END
+        WHERE categoria = '' OR categoria IS NULL OR categoria = 'acessorios'
+    ");
 
     // Migração: tabela de slides do portal
     $pdo->exec("
@@ -200,8 +229,8 @@ function getDB(): PDO {
     // Config keys do bio
     $pdo->exec("
         INSERT OR IGNORE INTO config (chave, valor) VALUES
-            ('bio_nome', 'CasaFit Ofertas by Rede de Ofertas Viana'),
-            ('bio_descricao', 'As melhores ofertas fitness do Brasil 💪'),
+            ('bio_nome', 'ModaFem Ofertas'),
+            ('bio_descricao', 'As melhores ofertas de moda feminina do Brasil 👗'),
             ('bio_avatar_path', '')
     ");
 
@@ -217,6 +246,23 @@ function getDB(): PDO {
         INSERT OR IGNORE INTO config (chave, valor) VALUES
             ('magalu_smttag', ''),
             ('magalu_ativo',  '0')
+    ");
+
+    // Config keys da Shopee
+    $pdo->exec("
+        INSERT OR IGNORE INTO config (chave, valor) VALUES
+            ('shopee_app_id',     ''),
+            ('shopee_app_secret', ''),
+            ('shopee_ativo',      '0'),
+            ('shopee_limite_por_passada', '50')
+    ");
+
+    // Limites de coleta e envio por ciclo
+    $pdo->exec("
+        INSERT OR IGNORE INTO config (chave, valor) VALUES
+            ('bot_max_envios_por_ciclo',  '0'),
+            ('ml_limite_por_passada',     '0'),
+            ('magalu_limite_por_passada', '0')
     ");
 
     // Inserir usuário padrão se não existir nenhum (senha via env ADMIN_PASSWORD)
@@ -244,3 +290,7 @@ function setConfig(string $chave, string $valor): void {
     $db->prepare('INSERT OR REPLACE INTO config (chave, valor) VALUES (?, ?)')
        ->execute([$chave, $valor]);
 }
+
+
+
+

@@ -1,18 +1,19 @@
-# 🏋️ Viana Promo — Automação de Ofertas Fitness
+﻿# 👗 ModaFem — Curadoria de Moda Feminina via WhatsApp
 
-> Sistema criado por **Miguel Viana** para automação de marketing de afiliados fitness via WhatsApp.
+> Sistema criado por **Miguel Viana** para automação de curadoria de moda feminina via WhatsApp.
 
 ---
 
 ## 📌 O que é
 
-O **Viana Promo** é uma plataforma completa de automação que:
+O **ModaFem** é uma plataforma completa de automação que:
 
-- 🔍 **Busca** ofertas fitness em promoção no Mercado Livre automaticamente
+- 🔍 **Busca** ofertas de roupas, bolsas e acessórios femininos no Mercado Livre e Magazine Luiza automaticamente
 - 🤖 **Gera** textos de vendas com IA (OpenRouter) ou templates personalizados
 - 📱 **Envia** as ofertas para grupos WhatsApp via Evolution API
 - 🧠 **Aprende** — produtos rejeitados entram na blacklist e nunca voltam
 - 📊 **Painel** administrativo completo para gerenciar tudo
+- 🛍️ **Portal público** vitrine de ofertas (branding ModaFem)
 
 ---
 
@@ -37,22 +38,27 @@ O **Viana Promo** é uma plataforma completa de automação que:
 ```
 Mercado Livre API
       ↓
- coletor.py          → Busca produtos fitness com desconto
+ coletor.py          → Busca roupas/bolsas/acessórios femininos (~100 keywords)
       ↓
- gerador.py          → Cria copy de venda (IA ou template)
+Magalu (scraping)
+      ↓
+ coletor_magalu.py   → Busca moda feminina no Magalu (~90 keywords)
+      ↓
+ gerador.py          → Cria copy de venda (IA ou template — linguagem feminina)
       ↓
  enriquecedor.py     → Baixa imagem do produto
       ↓
  emissor.py          → Envia para grupos via Evolution API
       ↓
-  WhatsApp 📱
+   WhatsApp 📱
 ```
 
 **Stack:**
 - **Backend:** PHP 8.1 + SQLite (PDO)
-- **Bot:** Python 3.14+ (`requests`, `openai`)
-- **Frontend:** Tailwind CSS + Vanilla JS
-- **APIs:** Evolution API · Mercado Livre · OpenRouter
+- **Bot:** Python 3.9+ (`requests`, `openai`)
+- **Frontend:** Tailwind CSS + Vanilla JS (Playfair Display + Inter)
+- **Cores:** Rose/Blush (#e11d48) — identidade feminina moderna
+- **APIs:** Evolution API · Mercado Livre · Magazine Luiza · OpenRouter
 
 ---
 
@@ -61,7 +67,7 @@ Mercado Livre API
 ### Desenvolvimento (Windows + XAMPP)
 ```
 Coloque os arquivos em: C:\xampp\htdocs\viana\
-Acesse: http://localhost/viana/
+Acesse: http://localhost/lojamiguel/
 ```
 
 ### Produção (Ubuntu + EasyPanel)
@@ -70,19 +76,20 @@ Consulte o guia completo: [`docs/deploy.md`](docs/deploy.md)
 ```bash
 # Build automático com Dockerfile incluído
 # Configure 3 volumes persistentes:
-/var/www/viana/database   ← banco SQLite
-/var/www/viana/storage    ← logs
-/var/www/viana/uploads    ← imagens
+/var/www/lojamiguel/database   ← banco SQLite
+/var/www/lojamiguel/storage    ← logs
+/var/www/lojamiguel/uploads    ← imagens
 ```
 
 ---
 
 ## ⚙️ Configuração
 
-Acesse `/viana/config` e preencha:
+Acesse `/lojamiguel/config` e preencha:
 
 - **Evolution API** — URL, API Key, nome da instância
 - **Mercado Livre** — Client ID, Client Secret, Partner ID
+- **Magazine Luiza** — smttag (Parceiro Magalu)
 - **OpenRouter** — API Key (opcional — modo template não precisa)
 - **Filtros do bot** — desconto mínimo (%), preço máximo (R$)
 
@@ -92,11 +99,11 @@ Acesse `/viana/config` e preencha:
 
 ```
 viana/
-├── bot/              # Pipeline Python (coletor, gerador, emissor...)
+├── bot/              # Pipeline Python (coletor ML, coletor Magalu, gerador, emissor...)
 ├── api/              # Endpoints REST
 ├── app/              # Core PHP (DB, auth, helpers)
 ├── docs/             # Documentação técnica
-├── assets/           # CSS design system
+├── assets/           # CSS design system (rose/blush)
 ├── storage/          # Logs e lock file
 ├── uploads/          # Imagens dos produtos
 ├── database/         # SQLite (gerado automaticamente)
@@ -125,5 +132,6 @@ viana/
 ---
 
 <p align="center">
-  Feito com 💚 por Miguel Viana
+  Feito com 💕 por Miguel Viana
 </p>
+

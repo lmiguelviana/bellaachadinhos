@@ -98,6 +98,13 @@ layoutStart('logs', 'Logs do Sistema');
             </svg>
             Atualizar
         </a>
+        <button type="button" onclick="pararBotLogs()" id="btn-stop-logs"
+           class="flex items-center gap-2 bg-red-600 text-white hover:bg-red-700 px-4 py-2 rounded-lg text-sm font-medium transition">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+            </svg>
+            Parar Bot
+        </button>
         <a href="<?= BASE ?>/logs?action=clear"
            onclick="return confirm('Limpar todos os logs?')"
            class="flex items-center gap-2 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 px-4 py-2 rounded-lg text-sm font-medium transition">
@@ -114,7 +121,7 @@ layoutStart('logs', 'Logs do Sistema');
         <span class="dot dot-red"></span>
         <span class="dot dot-yellow"></span>
         <span class="dot dot-green"></span>
-        <span style="font-size:11px; color:#64748b; margin-left:8px;">viana/storage/bot.log</span>
+        <span style="font-size:11px; color:#64748b; margin-left:8px;">lojamiguel/storage/bot.log</span>
     </div>
     <div id="log-body">
         <pre id="log-pre"><?= colorize($conteudo) ?></pre>
@@ -128,6 +135,21 @@ const pre  = document.getElementById('log-pre');
 // Rola para o fim
 function scrollBottom() { body.scrollTop = body.scrollHeight; }
 scrollBottom();
+
+function pararBotLogs() {
+    if (!confirm('Parar o bot agora?')) return;
+    const btn = document.getElementById('btn-stop-logs');
+    const html = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Parando...';
+    fetch(BASE + '/api/bot_stop.php', {method: 'POST'})
+        .then(r => r.json())
+        .then(d => alert(d.message || d.error || 'Resposta recebida.'))
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = html;
+        });
+}
 
 // Polling a cada 4s para atualizar o log ao vivo
 let lastSize = <?= $tamanho ?>;
@@ -146,5 +168,7 @@ setInterval(() => {
 </script>
 
 <?php layoutEnd(); ?>
+
+
 
 

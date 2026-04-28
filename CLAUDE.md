@@ -1,12 +1,12 @@
-# Viana Promo — Instruções para o Agente
+# ModaFem — Instruções para o Agente
 
 ## LEIA SEMPRE ANTES DE QUALQUER AÇÃO
 
-Antes de responder ou modificar qualquer arquivo deste projeto, leia obrigatoriamente:
+Antes de responder ou modificar qualquer arquivo deste projeto, leia **obrigatoriamente** todos os arquivos em `.agent/`:
+- [`.agent/projeto.md`](.agent/projeto.md) — contexto completo do projeto, stack, estrutura, padrões e decisões
+- [`.agent/ARCHITECTURE.md`](.agent/ARCHITECTURE.md) — arquitetura do sistema
 
-- [.agent/projeto.md](.agent/projeto.md) — contexto completo do projeto, stack, estrutura, padrões e decisões
-
-Se existirem outros arquivos em `.agent/`, leia todos eles também.
+**Esta regra é absoluta — SEMPRE leia `.agent/` ANTES de qualquer outra coisa.**
 
 ---
 
@@ -64,4 +64,4 @@ Se existirem outros arquivos em `.agent/`, leia todos eles também.
 | `docs/sistema.md` | Documentação do sistema para referência humana (arquitetura, pipeline, APIs) |
 | `docs/changelog.md` | Histórico de mudanças por sessão (bugs corrigidos, funcionalidades novas) |
 | `docs/afiliados.md` | Guia de programas de afiliados por plataforma |
-| `docs/plano-viana-promo-automatico.md` | Plano da plataforma automática (bot Python) |
+| `docs/plano-modafem-automatico.md` | Plano da plataforma automática (bot Python) |

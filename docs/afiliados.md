@@ -1,4 +1,4 @@
-# Guia de Programas de Afiliados — Viana Promo
+# Guia de Programas de Afiliados — ModaFem
 
 ## Resumo: funcionam no WhatsApp?
 

@@ -35,5 +35,3 @@ function currentUser(): array {
         'email' => $_SESSION['usuario_email'] ?? '',
     ];
 }
-
-requireLogin();

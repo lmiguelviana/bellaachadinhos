@@ -3,7 +3,7 @@ require_once __DIR__ . '/app/db.php';
 require_once __DIR__ . '/app/helpers.php';
 
 $db    = getDB();
-$nome  = getConfig('bio_nome') ?: 'CasaFit Ofertas by Rede de Ofertas Viana';
+$nome  = getConfig('bio_nome') ?: 'ModaFem Ofertas';
 $desc  = getConfig('bio_descricao') ?: '';
 $avatar= getConfig('bio_avatar_path');
 $avatarUrl = $avatar && file_exists(__DIR__ . '/' . ltrim($avatar, '/'))
@@ -29,11 +29,11 @@ $icones = [
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($nome, ENT_QUOTES, 'UTF-8') ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>* { font-family: 'Inter', sans-serif; }</style>
 </head>
-<body class="bg-gray-50 min-h-screen flex flex-col items-center py-12 px-4">
+<body class="bg-[#fdf5f5] min-h-screen flex flex-col items-center py-12 px-4">
 
     <div class="w-full max-w-sm">
 
@@ -44,9 +44,9 @@ $icones = [
                  alt="<?= htmlspecialchars($nome, ENT_QUOTES, 'UTF-8') ?>"
                  class="w-24 h-24 rounded-full object-cover mx-auto mb-4 border-4 border-white shadow-lg">
             <?php else: ?>
-            <div class="w-24 h-24 rounded-full bg-emerald-600 flex items-center justify-center mx-auto mb-4 shadow-lg border-4 border-white">
+            <div class="w-24 h-24 rounded-full bg-[#d4a5a5] flex items-center justify-center mx-auto mb-4 shadow-lg border-4 border-white">
                 <svg class="w-10 h-10 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                 </svg>
             </div>
             <?php endif ?>
@@ -82,12 +82,12 @@ $icones = [
 
         <!-- Footer -->
         <div class="mt-10 text-center">
-            <a href="<?= BASE ?>/" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-emerald-600 transition-colors">
+            <a href="<?= BASE ?>/" class="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-rose-500 transition-colors">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
                 </svg>
-                CasaFit Ofertas
-                <span style="display:block;font-size:11px;font-weight:400;opacity:.7;margin-top:2px;">by Rede de Ofertas Viana</span>
+                ModaFem
+                <span style="display:block;font-size:11px;font-weight:400;opacity:.7;margin-top:2px;">by ModaFem</span>
             </a>
         </div>
     </div>

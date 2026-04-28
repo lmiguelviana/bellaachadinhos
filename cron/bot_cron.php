@@ -3,7 +3,7 @@
  * cron/bot_cron.php — Verifica se o bot automático deve rodar.
  *
  * Chamado pelo cron do Docker a cada 30 min:
- *   */30 * * * * www-data php /var/www/viana/cron/bot_cron.php >> /dev/null 2>&1
+ *   */30 * * * * www-data php /var/www/lojamiguel/cron/bot_cron.php >> /dev/null 2>&1
  *
  * Não roda se:
  *   - bot_ativo = 0  (desativado no painel)
@@ -55,3 +55,5 @@ if (!$script) {
 exec(sprintf('setsid python3 %s > /dev/null 2>&1 &', escapeshellarg($script)));
 
 echo $ts() . "Bot iniciado (intervalo: {$intervalo_horas}h, próximo: " . date('H:i', time() + $intervalo_horas * 3600) . ").\n";
+
+

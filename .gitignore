@@ -1,5 +1,6 @@
 # Banco SQLite (gerado automaticamente)
 database/viana.db
+database/*.db
 database/*.db-shm
 database/*.db-wal
 
@@ -19,6 +20,11 @@ bot/__pycache__/
 
 # PHP temp
 test_db.php
+check.py
+fix.py
+fix2.py
+fix_*.py
+fix_*.ps1
 
 # OS
 Thumbs.db

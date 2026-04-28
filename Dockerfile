@@ -3,7 +3,7 @@ FROM ubuntu:22.04
 ENV DEBIAN_FRONTEND=noninteractive
 ENV APACHE_RUN_USER=www-data
 ENV APACHE_RUN_GROUP=www-data
-# APP_BASE vazio = app na raiz / (producao). Em XAMPP local usa '/viana'
+# APP_BASE vazio = app na raiz / (producao). Em XAMPP local usa '/lojamiguel'
 ENV APP_BASE=""
 
 # ── Dependências ─────────────────────────────────────────────────────────────
@@ -26,22 +26,22 @@ RUN pip3 install --no-cache-dir requests openai
 RUN a2enmod rewrite
 
 # ── Copia o projeto e usa .htaccess de producao ─────────────────────────────
-COPY . /var/www/viana/
-COPY .htaccess.production /var/www/viana/.htaccess
+COPY . /var/www/lojamiguel/
+COPY .htaccess.production /var/www/lojamiguel/.htaccess
 
 # ── Permissões ───────────────────────────────────────────────────────────────
-RUN mkdir -p /var/www/viana/storage \
-             /var/www/viana/uploads \
-             /var/www/viana/database \
-    && chown -R www-data:www-data /var/www/viana \
-    && chmod -R 755 /var/www/viana/storage \
-    && chmod -R 755 /var/www/viana/uploads \
-    && chmod -R 755 /var/www/viana/database
+RUN mkdir -p /var/www/lojamiguel/storage \
+             /var/www/lojamiguel/uploads \
+             /var/www/lojamiguel/database \
+    && chown -R www-data:www-data /var/www/lojamiguel \
+    && chmod -R 755 /var/www/lojamiguel/storage \
+    && chmod -R 755 /var/www/lojamiguel/uploads \
+    && chmod -R 755 /var/www/lojamiguel/database
 
 # ── Virtual Host Apache ──────────────────────────────────────────────────────
 RUN echo '<VirtualHost *:80>\n\
-    DocumentRoot /var/www/viana\n\
-    <Directory /var/www/viana>\n\
+    DocumentRoot /var/www/lojamiguel\n\
+    <Directory /var/www/lojamiguel>\n\
         AllowOverride All\n\
         Require all granted\n\
         Options -Indexes +FollowSymLinks\n\
@@ -50,14 +50,14 @@ RUN echo '<VirtualHost *:80>\n\
     <LocationMatch "^/(database|storage|bot)/">\n\
         Require all denied\n\
     </LocationMatch>\n\
-</VirtualHost>' > /etc/apache2/sites-available/viana.conf \
-    && a2ensite viana.conf \
+</VirtualHost>' > /etc/apache2/sites-available/modafem.conf \
+    && a2ensite modafem.conf \
     && a2dissite 000-default.conf
 
 # ── Cron: verifica a cada 30 min se deve rodar o bot (controlado pelo painel) ─
-RUN echo "*/30 * * * * www-data php /var/www/viana/cron/bot_cron.php >> /dev/null 2>&1" \
-    > /etc/cron.d/viana-promo \
-    && chmod 644 /etc/cron.d/viana-promo
+RUN echo "*/30 * * * * www-data php /var/www/lojamiguel/cron/bot_cron.php >> /dev/null 2>&1" \
+    > /etc/cron.d/modafem \
+    && chmod 644 /etc/cron.d/modafem
 
 # ── Script de inicialização (Apache + Cron juntos) ────────────────────────────
 RUN printf '#!/bin/bash\nservice cron start\napache2ctl -D FOREGROUND\n' \

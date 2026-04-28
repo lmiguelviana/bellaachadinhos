@@ -1,8 +1,8 @@
 <?php
 
-// BASE_URL: vazio = raiz (VPS/produção), '/viana' = local XAMPP
+// BASE_URL: vazio = raiz (VPS/produção), '/lojamiguel' = local XAMPP
 // Defina APP_BASE='' nas variáveis de ambiente do EasyPanel
-define('BASE', rtrim(getenv('APP_BASE') !== false ? (string)getenv('APP_BASE') : '/viana', '/'));
+define('BASE', rtrim(getenv('APP_BASE') !== false ? (string)getenv('APP_BASE') : '/lojamiguel', '/'));
 
 const PLATAFORMAS = [
     'ML'  => ['label' => 'Mercado Livre', 'color' => 'bg-orange-100 text-orange-800 border border-orange-200'],
@@ -24,7 +24,7 @@ function msgTemplate(string $nomeProduto, string $urlAfiliado, string $precoDe =
     } elseif ($precoPor) {
         $preco = "\n\n*Por apenas R$ {$precoPor}*";
     }
-    return "🔥 *OFERTA IMPERDÍVEL* 🔥\n\n*{$nomeProduto}*{$preco}\n\n👉 {$urlAfiliado}\n\n⚡ Aproveite enquanto dura!\n\n_Link de afiliado — se comprar por aqui me ajuda sem custo extra pra você_ 🙌";
+    return "✨ *{$nomeProduto}*{$preco}\n\n👉 {$urlAfiliado}\n\n🛍️ Corre que é por tempo limitado!\n\n_Link de afiliado — comprar por aqui me ajuda sem custo extra pra você_ 💕";
 }
 
 function csrfToken(): string {
@@ -80,10 +80,10 @@ function layoutStart(string $paginaAtiva, string $titulo): void {
 
     echo '<!DOCTYPE html><html lang="pt-BR"><head>';
     echo '<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
-    echo "<title>{$titulo} — Viana Promo</title>";
+    echo "<title>{$titulo} — ModaFem</title>";
     echo '<script src="https://cdn.tailwindcss.com"></script>';
     echo '<link rel="preconnect" href="https://fonts.googleapis.com">';
-    echo '<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">';
+    echo '<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">';
     echo '<link rel="stylesheet" href="' . BASE . '/assets/app.css">';
     // Expõe BASE para os scripts JS inline (fetch URLs)
     echo '<script>const BASE = ' . json_encode(BASE) . ';</script>';
@@ -100,8 +100,8 @@ function layoutStart(string $paginaAtiva, string $titulo): void {
     if ($logoUrl && file_exists(getConfig('system_logo_path'))) {
         echo "  <img src=\"{$logoUrl}\" alt=\"Logo\" class=\"h-8 max-w-[136px] object-contain\">";
     } else {
-        echo '  <div class="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-black text-sm flex-shrink-0">V</div>';
-        echo '  <div><span class="font-black text-base text-emerald-600">Viana</span><span class="font-bold text-base text-gray-700"> Promo</span></div>';
+        echo '  <div class="w-8 h-8 bg-rose-600 rounded-lg flex items-center justify-center text-white font-black text-sm flex-shrink-0">M</div>';
+        echo '  <div><span class="font-black text-base text-rose-600">Moda</span><span class="font-bold text-base text-gray-700">Fem</span></div>';
     }
     echo '</div>';
 
@@ -109,7 +109,7 @@ function layoutStart(string $paginaAtiva, string $titulo): void {
     echo '<nav class="flex-1 py-3 space-y-0.5 px-2 overflow-y-auto">';
     foreach ($nav as $key => $item) {
         $active = $paginaAtiva === $key
-            ? 'bg-emerald-50 text-emerald-700 font-semibold'
+            ? 'bg-rose-50 text-rose-700 font-semibold'
             : 'text-gray-600 hover:bg-gray-100 hover:text-gray-800';
         $svg = $icons[$item['icon']] ?? '';
         echo "<a href=\"{$item['href']}\" class=\"flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all {$active}\">";
@@ -135,11 +135,11 @@ function layoutStart(string $paginaAtiva, string $titulo): void {
     if ($fotoUrl) {
         echo "    <img src=\"{$fotoUrl}\" alt=\"{$nome}\" class=\"w-8 h-8 rounded-full object-cover flex-shrink-0 border border-gray-200\">";
     } else {
-        echo "    <div class=\"w-8 h-8 bg-emerald-100 rounded-full flex items-center justify-center text-sm font-bold text-emerald-700 flex-shrink-0\">{$inicial}</div>";
+        echo "    <div class=\"w-8 h-8 bg-rose-100 rounded-full flex items-center justify-center text-sm font-bold text-rose-700 flex-shrink-0\">{$inicial}</div>";
     }
     
     echo "    <div class=\"min-w-0 flex-1\">";
-    echo "      <p class=\"text-sm font-semibold text-gray-800 truncate group-hover:text-emerald-700 transition-colors\">{$nome}</p>";
+    echo "      <p class=\"text-sm font-semibold text-gray-800 truncate group-hover:text-rose-700 transition-colors\">{$nome}</p>";
     echo "      <p class=\"text-xs text-gray-400 truncate\">{$email}</p>";
     echo "    </div>";
     echo "  </a>";
@@ -160,9 +160,9 @@ function layoutStart(string $paginaAtiva, string $titulo): void {
     echo '</button>';
     echo "<h1 class=\"truncate text-lg font-bold text-gray-900 sm:text-xl\">{$titulo}</h1>";
     echo '</div>';
-    echo '<a href="' . BASE . '/" target="_blank" rel="noopener" class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 sm:px-3">';
+    echo '<a href="' . BASE . '/" target="_blank" rel="noopener" class="inline-flex whitespace-nowrap items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 sm:px-3">';
     echo '<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>';
-    echo '<span class="hidden sm:inline">Ver Portal</span><span class="sm:hidden">Portal</span></a>';
+    echo '<span class="hidden sm:inline">Ver Loja</span><span class="sm:hidden">Loja</span></a>';
     echo '</header>';
     echo '<div class="flex-1 p-4 sm:p-6 lg:p-8">';
 }
@@ -212,7 +212,7 @@ function paginacao(int $paginaAtual, int $totalPaginas, int $totalItens, string 
             <!-- Anterior -->
             <?php if ($paginaAtual > 1): ?>
             <a href="<?= $buildUrl($paginaAtual - 1) ?>"
-               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 transition-all duration-150 shadow-sm"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50 transition-all duration-150 shadow-sm"
                aria-label="Página anterior">
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
                 <span class="hidden sm:inline">Anterior</span>
@@ -227,19 +227,19 @@ function paginacao(int $paginaAtual, int $totalPaginas, int $totalItens, string 
             <!-- Primeira página + elipse -->
             <?php if ($inicio > 1): ?>
                 <a href="<?= $buildUrl(1) ?>"
-                   class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 transition-all duration-150 shadow-sm">1</a>
-                <?php if ($inicio > 2): ?>
-                    <span class="w-9 h-9 inline-flex items-center justify-center text-gray-400 text-sm select-none">…</span>
+                    class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50 transition-all duration-150 shadow-sm">1</a>
+                 <?php if ($inicio > 2): ?>
+                     <span class="w-9 h-9 inline-flex items-center justify-center text-gray-400 text-sm select-none">…</span>
                 <?php endif; ?>
             <?php endif; ?>
 
             <!-- Páginas centrais -->
             <?php for ($i = $inicio; $i <= $fim; $i++): ?>
                 <?php if ($i === $paginaAtual): ?>
-                    <span class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-bold text-white bg-emerald-600 shadow-sm shadow-emerald-200" aria-current="page"><?= $i ?></span>
+                    <span class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-bold text-white bg-rose-600 shadow-sm shadow-rose-200" aria-current="page"><?= $i ?></span>
                 <?php else: ?>
                     <a href="<?= $buildUrl($i) ?>"
-                       class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 transition-all duration-150 shadow-sm"><?= $i ?></a>
+                       class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50 transition-all duration-150 shadow-sm"><?= $i ?></a>
                 <?php endif; ?>
             <?php endfor; ?>
 
@@ -249,13 +249,13 @@ function paginacao(int $paginaAtual, int $totalPaginas, int $totalItens, string 
                     <span class="w-9 h-9 inline-flex items-center justify-center text-gray-400 text-sm select-none">…</span>
                 <?php endif; ?>
                 <a href="<?= $buildUrl($totalPaginas) ?>"
-                   class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 transition-all duration-150 shadow-sm"><?= $totalPaginas ?></a>
+                   class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50 transition-all duration-150 shadow-sm"><?= $totalPaginas ?></a>
             <?php endif; ?>
 
             <!-- Próxima -->
             <?php if ($paginaAtual < $totalPaginas): ?>
             <a href="<?= $buildUrl($paginaAtual + 1) ?>"
-               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-emerald-400 hover:text-emerald-700 hover:bg-emerald-50 transition-all duration-150 shadow-sm"
+               class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:border-rose-400 hover:text-rose-700 hover:bg-rose-50 transition-all duration-150 shadow-sm"
                aria-label="Próxima página">
                 <span class="hidden sm:inline">Próxima</span>
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -328,7 +328,7 @@ function toast(): void {
         const inner = document.getElementById('toast-inner');
         inner.textContent = msg;
         inner.className = 'flex items-center gap-3 px-5 py-3 rounded-xl shadow-2xl text-sm font-semibold text-white ' +
-            (type === 'success' ? 'bg-emerald-600' : 'bg-red-600');
+            (type === 'success' ? 'bg-rose-600' : 'bg-red-600');
         t.classList.remove('hidden');
         clearTimeout(t._timer);
         t._timer = setTimeout(() => t.classList.add('hidden'), 4000);

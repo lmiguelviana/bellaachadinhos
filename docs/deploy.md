@@ -1,9 +1,9 @@
-# Deploy no EasyPanel — Passo a Passo
+﻿# Deploy no EasyPanel — Passo a Passo
 
 ## O que você vai precisar
 - Conta no GitHub (gratuita)
 - Acesso ao EasyPanel da sua VPS
-- Os arquivos do Viana Promo (já estão prontos)
+- Os arquivos do ModaFem (já estão prontos)
 
 ---
 
@@ -11,7 +11,7 @@
 
 ### 1.1 Criar repositório no GitHub
 1. Acesse **github.com** → clique em **"New repository"**
-2. Nome: `viana-promo` (ou qualquer nome)
+2. Nome: `modafem` (ou qualquer nome)
 3. **Privado** (recomendado — tem suas API Keys)
 4. Clique em **"Create repository"**
 
@@ -24,10 +24,10 @@ cd C:\xampp\htdocs\viana
 # Inicializa o Git (se ainda não tiver)
 git init
 git add .
-git commit -m "Viana Promo - deploy inicial"
+git commit -m "ModaFem - deploy inicial"
 
 # Conecta ao seu repositório (substitua SEU_USUARIO pelo seu usuário do GitHub)
-git remote add origin https://github.com/SEU_USUARIO/viana-promo.git
+git remote add origin https://github.com/SEU_USUARIO/modafem.git
 git branch -M main
 git push -u origin main
 ```
@@ -42,12 +42,12 @@ git push -u origin main
 1. Acesse seu EasyPanel: `http://SEU_IP_VPS:3000`
 2. Clique em **"+ Create Service"**
 3. Escolha **"App"**
-4. Nome: `viana-promo`
+4. Nome: `modafem`
 
 ### 2.2 Conectar o GitHub
 1. Na aba **"Source"**, selecione **"GitHub"**
 2. Clique em **"Connect GitHub"** e autorize
-3. Selecione o repositório `viana-promo`
+3. Selecione o repositório `modafem`
 4. Branch: `main`
 5. Build method: **"Dockerfile"** ← importante!
 
@@ -64,9 +64,9 @@ Na aba **"Mounts"**, adicione 3 volumes:
 
 | Mount Path (container) | Descrição |
 |------------------------|-----------|
-| `/var/www/viana/database` | Banco SQLite |
-| `/var/www/viana/storage` | Logs e lock file |
-| `/var/www/viana/uploads` | Imagens dos produtos |
+| `/var/www/lojamiguel/database` | Banco SQLite |
+| `/var/www/lojamiguel/storage` | Logs e lock file |
+| `/var/www/lojamiguel/uploads` | Imagens dos produtos |
 
 ### 2.5 Deploy!
 1. Clique em **"Deploy"**
@@ -152,3 +152,4 @@ No EasyPanel → clique em **"Redeploy"** → pronto! O banco e uploads são pre
 | Config não aparece preenchida | Variáveis de ambiente só populam o banco se o campo estiver vazio |
 | URL não funciona | Verificar se a porta 80 está exposta e o domínio está apontando para a VPS |
 | Sem HTTPS | Ativar Let's Encrypt na aba Domains |
+

@@ -1,22 +1,25 @@
-# Viana Promo — Contexto do Projeto
+# ModaFem — Contexto do Projeto
 > ⚠️ OBRIGATÓRIO: Após qualquer alteração, atualize este arquivo E o `docs/sistema.md`.
-> Última atualização: 2026-04-25
+> Última atualização: 2026-04-28 — Limites de coleta/envio por ciclo; config.php reorganizada
 
 ## Objetivo
-Plataforma autônoma de marketing de afiliados fitness. Busca ofertas no Mercado Livre e Magazine Luiza, gera copy de vendas com IA (OpenRouter) ou template fixo, e envia automaticamente para grupos WhatsApp via Evolution API — sem intervenção manual. Portal público em `/` exibe as ofertas enviadas (branding **CasaFit**).
+Plataforma autônoma de curadoria e marketing de afiliados de **moda feminina**. Busca ofertas de roupas, calçados, bolsas e acessórios no Mercado Livre e Magazine Luiza, gera copy de vendas com IA (OpenRouter) ou template fixo, e envia automaticamente para grupos WhatsApp via Evolution API — sem intervenção manual. Portal público em `/` exibe as ofertas enviadas (branding **ModaFem**).
 
 ## Tech Stack
 - **Frontend:** PHP 8+ com SQLite via PDO, Tailwind CSS CDN, Vanilla JS
 - **Bot:** Python 3.9+ — `requests`, `openai` (client OpenRouter), `zoneinfo` (stdlib)
-- **Banco:** SQLite (`database/viana.db`) — compartilhado entre PHP e Python
-- **APIs:** Evolution API (WhatsApp), Mercado Livre API pública, OpenRouter, Magalu (scraping __NEXT_DATA__)
+- **Banco:** SQLite (`database/modafem.db`) — compartilhado entre PHP e Python
+- **APIs:** Evolution API (WhatsApp), Mercado Livre API pública, OpenRouter, Magalu (scraping __NEXT_DATA__), Shopee Affiliate API (GraphQL, SHA256 `appid+ts+payload+secret`)
 - **Background (VPS/Docker):** `setsid python3 script.py > /dev/null 2>&1 &` — cria nova sessão, completamente independente do Apache/PHP
 - **Background (Windows/XAMPP):** `cmd /C start /B /LOW` — Python roda desacoplado
 
 ## Design System
-- **Cor primária:** Emerald (`emerald-600`, `emerald-700`)
+- **Cor primária:** Rose (`rose-500`, `rose-600`) — #c49090 / #e11d48
+- **Cor secundária:** Nude / Blush (`#fdf5f5`) — fundo e contrastes
+- **Neutra escura:** Stone-800 — footers e menus de alto contraste
+- **Neutra clara:** Stone-50 / Stone-100
 - **🚫 Proibido:** Roxo, violeta, índigo em qualquer elemento visual
-- **Fonte:** Inter (Google Fonts)
+- **Fontes:** Playfair Display (títulos) + Inter (corpo)
 - **Componentes:** `.btn-primary`, `.input`, `.label` (via `assets/app.css`)
 - **APIs:** sempre retornam `{ "ok": true/false, ... }` via `jsonResponse()`
 
@@ -24,7 +27,7 @@ Plataforma autônoma de marketing de afiliados fitness. Busca ofertas no Mercado
 
 ```
 viana/
-├── portal.php          # Portal público CasaFit (sem login) — rota raiz `/`
+├── portal.php          # Portal público ModaFem (sem login) — rota raiz `/`
 ├── index.php           # Dashboard admin — rota `/v-admin`
 ├── slides.php          # Admin: gestão de slides do portal
 ├── links.php           # Links manuais de afiliado
@@ -32,21 +35,22 @@ viana/
 ├── agenda.php          # Agendamentos de disparo
 ├── historico.php       # Log de envios
 ├── fila.php            # Fila de ofertas (Enviar / Adiar / Remover / Rejeitar)
-├── config.php          # Configurações (Evolution, ML, Magalu, IA/Template, filtros, banner, logo)
+├── config.php          # Configurações — 6 seções: WhatsApp · ML · Magalu · Shopee · Bot · Logo
 ├── usuarios.php        # Gestão de usuários
 ├── perfil.php          # Perfil (foto, nome, senha)
 ├── logs.php            # Logs ao vivo (polling 4s, UTF-8 seguro)
 ├── linktree.php        # Admin: gestão de links do bio (tipo Linktree)
 ├── bio.php             # Página pública tipo Linktree — rota `/bio`
 ├── termos.php          # Termos de Uso & Privacidade — rota `/termos`
-├── 404.php             # Página 404 personalizada CasaFit
+├── 404.php             # Página 404 personalizada ModaFem
 ├── login.php / logout.php
 │
 ├── bot/
 │   ├── main.py             # Orquestrador (pipeline completo ou steps isolados)
-│   ├── coletor.py          # ML API → blacklist → dedup por preço + nome_norm 7d → ofertas (~90 keywords)
-│   ├── coletor_magalu.py   # Magalu scraping (__NEXT_DATA__) → dedup por preço + nome_norm 7d → ofertas (~70 keywords)
-│   ├── gerador.py          # IA (OpenRouter) OU template PHP-compatível
+│   ├── coletor.py          # ML API → blacklist → dedup por preço + nome_norm 7d → moda feminina (~100 keywords)
+│   ├── coletor_magalu.py   # Magalu scraping (__NEXT_DATA__) → dedup → moda feminina (~90 keywords)
+│   ├── coletor_shopee.py   # Shopee API GraphQL → generateShortLink → dedup → moda feminina (~80 keywords)
+│   ├── gerador.py          # IA (OpenRouter) OU template fixo (linguagem de moda feminina)
 │   ├── enriquecedor.py     # Download imagens → /uploads/
 │   ├── emissor.py          # Evolution API → historico → status=enviada (pausa configurável)
 │   ├── config.py           # get(), set_value(), setup_logging() [_BRTFormatter para BRT]
@@ -54,6 +58,7 @@ viana/
 │
 ├── api/
 │   ├── bot_run.php               # Dispara main.py via setsid (VPS) / cmd start /B /LOW (Windows)
+│   ├── health.php                # Health check público (200/503) — banco, lock, última execução do bot
 │   ├── oferta_enviar.php         # Envio manual: gera template em PHP se mensagem_ia vazia
 │   ├── testar_ia.php             # Ping OpenRouter
 │   ├── log_tail.php              # Últimas 500 linhas do log em JSON
@@ -85,8 +90,8 @@ viana/
 │   └── bot.lock        # Lock anti-execução-dupla
 │
 ├── uploads/            # Imagens (manuais, bot, slides, logos, avatares)
-├── assets/app.css      # Design system
-└── database/viana.db   # SQLite central
+├── assets/app.css      # Design system (rose/blush — moda feminina)
+└── database/modafem.db   # SQLite central
 ```
 
 ## Banco de Dados (SQLite)
@@ -102,37 +107,6 @@ CREATE TABLE blacklist (
     criado_em DATETIME NOT NULL DEFAULT (datetime('now','localtime'))
 )
 ```
-Populada por: rejeição manual (`api/fila.php?action=rejeitar`), `fila_limpar.php`, migração automática do `coletor.py`.
-
-> **Nota:** "Remover" e "Adiar" NÃO adicionam à blacklist — produto pode ser recoletado.
-
-### Tabela `bio_links`
-```sql
-CREATE TABLE bio_links (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    titulo TEXT NOT NULL DEFAULT '',
-    url TEXT NOT NULL DEFAULT '',
-    icone TEXT NOT NULL DEFAULT 'link',
-    cor TEXT NOT NULL DEFAULT '#059669',
-    ordem INTEGER NOT NULL DEFAULT 0,
-    ativo INTEGER NOT NULL DEFAULT 1,
-    criado_em DATETIME NOT NULL DEFAULT (datetime('now','localtime'))
-)
-```
-
-### Tabela `slides`
-```sql
-CREATE TABLE slides (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    titulo TEXT NOT NULL DEFAULT '',
-    subtitulo TEXT NOT NULL DEFAULT '',
-    imagem_path TEXT NOT NULL DEFAULT '',
-    link_url TEXT NOT NULL DEFAULT '',
-    ordem INTEGER NOT NULL DEFAULT 0,
-    ativo INTEGER NOT NULL DEFAULT 1,
-    criado_em DATETIME NOT NULL DEFAULT (datetime('now','localtime'))
-)
-```
 
 ### Chaves importantes em `config`
 | Chave | Padrão | Descrição |
@@ -142,16 +116,25 @@ CREATE TABLE slides (
 | `bot_desconto_minimo` | `10` | % mínimo de desconto |
 | `bot_preco_maximo` | `500` | R$ máximo |
 | `bot_intervalo_entre_ofertas` | `0` | Pausa em minutos entre envios |
+| `bot_dias_min_reenvio` | `30` | Dias mínimos antes de recoletar um produto já enviado |
+| `bot_queda_minima_pct` | `5` | Queda % mínima de preço para recoletar após a janela mínima |
 | `bot_ativo` | `0` | Liga/desliga agendamento automático |
 | `bot_intervalo_horas` | `6` | Intervalo entre execuções |
 | `portal_banner_ativo` | `1` | Exibe banner hero no topo do portal |
-| `portal_banner_titulo` | `''` | Título do banner do portal |
-| `portal_banner_subtitulo` | `''` | Subtítulo do banner do portal |
-| `magalu_smttag` | `''` | ID de parceiro Magalu (Parceiro Magalu) — gera link de afiliado |
+| `portal_banner_titulo` | `Melhores Ofertas de Moda Feminina` | Título do banner do portal |
+| `portal_banner_subtitulo` | `Roupas, bolsas e acessórios...` | Subtítulo do banner do portal |
+| `ml_limite_por_passada` | `0` | Máx. produtos novos do ML por rodada (0=ilimitado) |
+| `magalu_smttag` | `''` | ID de parceiro Magalu |
 | `magalu_ativo` | `0` | Liga/desliga coleta Magalu |
+| `magalu_limite_por_passada` | `0` | Máx. produtos novos do Magalu por rodada (0=ilimitado) |
+| `shopee_app_id` | `''` | APP ID da API de afiliados Shopee |
+| `shopee_app_secret` | `''` | APP Secret da API de afiliados Shopee (SHA256 plain) |
+| `shopee_ativo` | `0` | Liga/desliga coleta Shopee |
+| `shopee_limite_por_passada` | `50` | Máx. produtos novos da Shopee por rodada |
+| `bot_max_envios_por_ciclo` | `0` | Máx. ofertas enviadas ao WhatsApp por ciclo (0=ilimitado) |
 | `system_logo_url` | `''` | URL pública do logo enviado |
 | `system_logo_path` | `''` | Caminho físico do logo no servidor |
-| `bio_nome` | `CasaFit Ofertas` | Nome exibido na página /bio |
+| `bio_nome` | `ModaFem Ofertas` | Nome exibido na página /bio |
 | `bio_descricao` | `''` | Descrição exibida no /bio |
 | `bio_avatar_path` | `''` | Caminho do avatar do /bio |
 
@@ -163,13 +146,25 @@ qualquer → adiada         (esconde sem blacklist; pode enviar manualmente depo
 qualquer → rejeitada → [blacklist]
 ```
 
-**Ações na fila:**
-| Ação | Efeito | Pode ser recoletado? |
-|------|--------|---------------------|
-| Enviar | status=enviada | não (dedup por preço + nome_norm) |
-| Adiar | status=adiada | não (dedup por preço + nome_norm; só volta se preço cair) |
-| Remover | DELETE da tabela | sim (próximo ciclo do bot) |
-| Rejeitar | status=rejeitada + blacklist | nunca |
+## Categorias de Moda (Bot)
+
+### Mercado Livre — Highlights
+| ID | Categoria |
+|----|-----------|
+| MLB1430 | Moda Feminina |
+| MLB1196 | Bolsas Femininas |
+| MLB1455 | Calçados Femininos |
+
+### Keywords (100 termos) — ML & Magalu
+**Vestidos:** vestido feminino, vestido midi, vestido longo, vestido casual, vestido festa, vestido floral, vestido plus size...
+**Blusas/Tops:** blusa feminina, cropped, camisa feminina, regata, body, top feminino...
+**Calças:** calça jeans, legging, pantalona, cargo, flare, wide leg...
+**Saias:** saia midi, saia longa, saia jeans, plissada, evasê...
+**Conjuntos:** conjunto moletom, cropped, plus size...
+**Casacos:** casaco, jaqueta, blazer, sobretudo, cardigan, kimono...
+**Bolsas:** bolsa de couro, tote, clutch, tiracolo, mochila, carteira...
+**Calçados:** sandália, scarpin, tênis, sapatilha, ankle boot, mule, bota...
+**Acessórios:** brinco, colar, pulseira, anel, cinto, óculos de sol...
 
 ## Regras Críticas de Implementação
 
@@ -179,56 +174,10 @@ qualquer → rejeitada → [blacklist]
 $pdo->exec('PRAGMA busy_timeout=15000');
 $pdo->exec('PRAGMA journal_mode=WAL');
 ```
-```python
-# Python também — especialmente em _salvar_tokens (token ML pode ser perdido sem isso)
-conn = sqlite3.connect(db_path, timeout=15)
-conn.execute('PRAGMA busy_timeout=15000')
-conn.execute('PRAGMA journal_mode=WAL')
-```
-
-### Deduplicação de Ofertas
-Dois níveis de dedup (em sequência):
-
-1. **produto + preço** — mesmo `produto_id_externo` com mesmo `preco_por` → ignorado indefinidamente. Só recoleta se o preço cair.
-2. **nome normalizado (7 dias)** — `nome_norm` é o nome do produto sem sabor/cor/tamanho/peso. Se qualquer oferta com o mesmo `nome_norm` foi coletada nos últimos 7 dias, a variação é ignorada. Evita que "Whey Chocolate", "Whey Baunilha" e "Whey Cookies" entrem todos na mesma semana.
-
-```python
-# `_normalizar_nome()` remove: pesos (1kg, 500g), sabores (chocolate, morango...),
-# indicadores (sabor, cor, tamanho), embalagens (pote, refil, balde)
-"SELECT 1 FROM ofertas WHERE nome_norm = ? AND nome_norm != '' AND coletado_em > datetime('now', '-7 days', 'localtime')"
-```
-
-A coluna `nome_norm TEXT NOT NULL DEFAULT ''` foi adicionada via `ALTER TABLE` em `app/db.php`.
-
-### Token ML — Rotação do refresh_token
-```python
-# ML rotaciona o refresh_token a cada uso
-# _salvar_tokens() usa WAL + busy_timeout + 5 retries com backoff exponencial
-# Se falhar, o refresh_token antigo (já invalidado pelo ML) fica no banco
-# → bot perde acesso na próxima execução
-```
-
-### Magalu — Scraping __NEXT_DATA__
-```python
-# Magalu é Next.js — produtos ficam embutidos no HTML como JSON
-match = re.search(r'<script[^>]+id=["\']__NEXT_DATA__["\'][^>]*>(.*?)</script>', html, re.DOTALL)
-# Tenta 4 caminhos: data.products, search.products, products, initialState.search.products
-# Link de afiliado: url_produto + "?smttag={ID}&utm_source=parceiro&utm_medium=afiliado"
-# Delay 3s entre keywords; retry 3x com backoff 60s/120s/180s em 429
-```
 
 ### BASE_URL Dinâmico (multi-ambiente)
 ```php
-define('BASE', rtrim(getenv('APP_BASE') !== false ? (string)getenv('APP_BASE') : '/viana', '/'));
-```
-- `.htaccess` — local (`RewriteBase /viana/`)
-- `.htaccess.production` — VPS (`RewriteBase /`), copiado pelo Dockerfile
-- **Rota raiz `^/?$` DEVE vir ANTES da condição `-f/-d`** no htaccess
-
-### Logger Python (Windows)
-```python
-# NÃO usar RotatingFileHandler — tem bug de rename no Windows
-fh = logging.FileHandler(LOG_PATH, mode='a', encoding='utf-8')
+define('BASE', rtrim(getenv('APP_BASE') !== false ? (string)getenv('APP_BASE') : '/lojamiguel', '/')); // Ambiente Local: /lojamiguel | VPS: ""
 ```
 
 ### Background Execution
@@ -237,12 +186,6 @@ fh = logging.FileHandler(LOG_PATH, mode='a', encoding='utf-8')
 exec(sprintf('setsid python3 %s > /dev/null 2>&1 &', escapeshellarg($script)));
 // Windows/XAMPP
 $cmd = sprintf('cmd /C start /B /LOW "" "%s" "%s"', $python, $script);
-```
-
-### Retry 429 na ML API
-```python
-# 3 tentativas com backoff 60s/120s/180s antes de desistir da keyword
-# Delay entre keywords: 2s | Delay entre produtos: 0.3s
 ```
 
 ## URLs do Painel
@@ -264,8 +207,9 @@ $cmd = sprintf('cmd /C start /B /LOW "" "%s" "%s"', $python, $script);
 | `/perfil` | `perfil.php` | Admin |
 | `/usuarios` | `usuarios.php` | Admin |
 
-## Próximos Passos
-1. Cadastrar no parceiromagalu.com.br com CPF e inserir smttag no Config → Magalu
-2. Métricas de bot no Dashboard (cards de coletadas/enviadas hoje por fonte ML/MGZ)
-3. Chatbot de consulta de ofertas via IA no painel
-4. Suporte a Amazon/Shopee
+1. Configurar APP_ID e APP_SECRET da Shopee quando chegarem (Config → Shopee) e ativar coleta
+2. Cadastrar no parceiromagalu.com.br e inserir smttag no Config → Magalu
+3. Métricas de bot no Dashboard (cards de coletadas/enviadas hoje por fonte ML/MGZ/SHP)
+4. Expansão de categorias para moda íntima e banho
+5. Suporte a Amazon além de ML/Magalu/Shopee
+
